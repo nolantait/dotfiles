@@ -1,5 +1,3 @@
-local opt = vim.opt
-
 local M = {
   globals = {
     --Remap space as leader key
@@ -108,16 +106,6 @@ local M = {
       eob = " ",
       msgsep = "─",
     },
-    formatoptions = opt.formatoptions
-      - "a" -- disable automatic formatting of entire paragraphs insert-mode
-      - "t" -- dont autowrap text...
-      + "c" -- ...but do autowrap comments
-      - "o" -- don't insert comment after o/O commands (also set in autocommands.lua)
-      + "r" -- do insert comment after enter in insert mode
-      - "q" -- allow formatting comments with gq
-      + "n" -- recognize numbered lists
-      - "2" -- don't use second line's indent level for formatting rest of paragraph
-      + "j", -- remove comment leader when joining comments
     formatlistpat = [[^\s*\(\d\+[\]:.)}\t ]\|[*-][\t ]\)\s*]], -- https://superuser.com/questions/99138/bulleted-lists-for-plain-text-documents-in-vim
     grepprg = "rg --vimgrep", -- Use ripgrep for grepping
     grepformat = "%f:%l:%c:%m", -- Ripgrep format
@@ -256,6 +244,22 @@ function M.setup_options()
     single = "vert:│,horiz:─,horizdown:┬,horizup:┴,verthoriz:┼,vertleft:┤,vertright:├",
     solid = "vert: ,horiz: ,horizdown: ,horizup: ,verthoriz: ,vertleft: ,vertright: ",
   }
+
+  -- formatoptions: build the value with separate infix operations since chaining
+  -- them is unsupported by vim.opt.
+  vim.opt.formatoptions:remove({
+    "a", -- disable automatic formatting of entire paragraphs insert-mode
+    "t", -- dont autowrap text...
+    "o", -- don't insert comment after o/O commands (also set in autocommands.lua)
+    "q", -- allow formatting comments with gq
+    "2", -- don't use second line's indent level for formatting rest of paragraph
+  })
+  vim.opt.formatoptions:append({
+    "c", -- ...but do autowrap comments
+    "r", -- do insert comment after enter in insert mode
+    "n", -- recognize numbered lists
+    "j", -- remove comment leader when joining comments
+  })
 
   -- Shortmess is a comma separated list of flags that change the way messages
   -- are displayed. These flags can be used to suppress unwanted messages.
