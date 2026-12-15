@@ -1,3 +1,33 @@
+local settings = require("globals.settings")
+
+local tab_keymap = {
+  "select_next",
+  "snippet_forward",
+  -- @see sidekick
+  -- function() -- sidekick next edit suggestion
+  --   local ok, sidekick = prequire("sidekick")
+  --   if ok and sidekick then
+  --     sidekick.nes_jump_or_apply()
+  --   end
+  -- end,
+  "fallback",
+}
+
+if settings.copilot_nes then
+  table.insert(tab_keymap, 1, function(cmp)
+    if vim.b[vim.api.nvim_get_current_buf()].nes_state then
+      local ok, nes = pcall(require, "copilot-lsp.nes")
+      if ok and nes then
+        cmp.hide()
+        if nes.apply_pending_nes() then
+          nes.walk_cursor_end_edit()
+          return true
+        end
+      end
+    end
+  end)
+end
+
 return {
   {
     "saghen/blink.cmp",
@@ -11,46 +41,10 @@ return {
       -- you can use `gb` in `:Lazy` to rebuild the plugin as needed
       require("blink.cmp").build():pwait()
     end,
-    init = function()
-      vim.api.nvim_create_autocmd("User", {
-        pattern = "BlinkCmpMenuOpen",
-        callback = function()
-          vim.b.copilot_suggestion_hidden = true
-        end,
-      })
-
-      vim.api.nvim_create_autocmd("User", {
-        pattern = "BlinkCmpMenuClose",
-        callback = function()
-          vim.b.copilot_suggestion_hidden = false
-        end,
-      })
-    end,
     opts = {
       keymap = {
         preset = "enter",
-        ["<Tab>"] = {
-          "select_next",
-          "snippet_forward",
-          function()
-            local buffer = vim.b[vim.api.nvim_get_current_buf()]
-            if buffer.nes_state then
-              local ok, nes = prequire("copilot-lsp.nes")
-              if ok and nes then
-                nes.apply_pending_nes()
-                nes.walk_cursor_end_edit()
-              end
-            end
-          end,
-          -- @see sidekick
-          -- function() -- sidekick next edit suggestion
-          --   local ok, sidekick = prequire("sidekick")
-          --   if ok and sidekick then
-          --     sidekick.nes_jump_or_apply()
-          --   end
-          -- end,
-          "fallback",
-        },
+        ["<Tab>"] = tab_keymap,
         ["<S-Tab>"] = { "select_prev", "snippet_backward", "fallback" },
       },
       appearance = { nerd_font_variant = "mono" },

@@ -14,4 +14,6 @@ return {
   vim_path = vim_path,
   cache_dir = home .. path_sep .. ".cache" .. path_sep .. "nvim" .. path_sep,
   modules_dir = vim_path .. path_sep .. "modules",
+  -- Toggle Copilot Next Edit Suggestions
+  copilot_nes = false,
 }
