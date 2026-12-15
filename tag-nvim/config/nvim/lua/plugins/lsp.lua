@@ -11,12 +11,18 @@ return {
 
       diagnostics.setup()
 
+      -- blink.cmp does not inject its capabilities automatically. Merge them
+      -- into the base capabilities so servers advertise resolveSupport,
+      -- labelDetailsSupport, insertReplaceSupport, etc.
+      local capabilities =
+        require("blink.cmp").get_lsp_capabilities(handlers.capabilities, true)
+
       -- Sets up default LSP handlers. Buffer-local setup (navic, document
       -- highlighting) lives in an `LspAttach` autocommand inside the handlers
       -- module rather than `on_attach` here, because a server-specific
       -- `on_attach` replaces the wildcard one when configs are merged.
       vim.lsp.config("*", {
-        capabilities = handlers.capabilities,
+        capabilities = capabilities,
       })
 
       local complete_client = function(arg)
