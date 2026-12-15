@@ -52,6 +52,7 @@ done
 TMUX_SESSION="${PAIR_TMUX_SESSION:-pair-programming}"
 JOIN_TIMEOUT="${PAIR_JOIN_TIMEOUT:-10m}"
 AUTH_KEYS="${PAIR_AUTHORIZED_KEYS:-$HOME/.ssh/authorized_keys}"
+printf -v FORCE_COMMAND 'tmux attach -t %q' "$TMUX_SESSION"
 
 auth_args=()
 if [[ -n "$GUEST" ]]; then
@@ -64,7 +65,8 @@ fi
 exec upterm host \
   --server "ssh://${SERVER}:2222" \
   "${auth_args[@]}" \
-  --force-command "tmux attach -t ${TMUX_SESSION}" \
+  --force-command "$FORCE_COMMAND" \
+  --join-timeout "$JOIN_TIMEOUT" \
   --no-sftp \
   --hide-client-ip \
   -- tmux new -A -s "$TMUX_SESSION"

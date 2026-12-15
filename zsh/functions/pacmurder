@@ -1,6 +1,11 @@
 # Kill orphaned packages
 
 function pacmurder() {
+  if ! command -v pacman >/dev/null 2>&1; then
+    echo "pacmurder is only available on Arch Linux (pacman not found)." >&2
+    return 1
+  fi
+
   orphans=$(pacman -Qtdq)
   if [[ -n "$orphans" ]]; then
     sudo pacman -Rns $orphans

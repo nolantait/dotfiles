@@ -9,9 +9,14 @@
 # COMMAND   PID   USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
 # ruby    25583   root   11u  IPv4 0xee20607697a79bf7      0t0  TCP *:irdmi (LISTEN)
 
-if [ -n "$1" ]; then
-  lsof -ni4TCP:"$1"
-else
-  echo >&2 Usage: whats-in-port port-number
+if [ "$#" -ne 1 ] || ! printf '%s' "$1" | grep -Eq '^[0-9]+$'; then
+  echo >&2 "Usage: whats-in-port port-number"
   exit 1
 fi
+
+if ! command -v lsof >/dev/null 2>&1; then
+  echo >&2 "Error: lsof is required to find processes by port"
+  exit 1
+fi
+
+lsof -ni4TCP:"$1"

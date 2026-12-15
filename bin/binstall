@@ -5,4 +5,8 @@
 #
 # binstall
 
-MAKE="make --jobs $(nproc)" bundle install
+set -euo pipefail
+
+cpu_count="$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)"
+
+MAKE="make --jobs $cpu_count" bundle install

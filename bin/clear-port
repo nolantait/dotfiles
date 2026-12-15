@@ -1,13 +1,28 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
 # Kills the process running on the provided port
 #
 # clear-port 3000
 
-if [ -n "$1" ]; then
-  echo "Killing processes on port $1..."
-  lsof -ti4TCP:"$1" | xargs -r kill
-else
+if [[ $# -ne 1 || ! "$1" =~ ^[0-9]+$ ]]; then
   echo >&2 "Usage: clear-port port-number"
   exit 1
 fi
+
+if ! command -v lsof >/dev/null 2>&1; then
+  echo >&2 "Error: lsof is required to find processes by port"
+  exit 1
+fi
+
+pids="$(lsof -ti4TCP:"$1" 2>/dev/null | sort -u || true)"
+
+if [[ -z "$pids" ]]; then
+  echo >&2 "No processes found on port $1"
+  exit 1
+fi
+
+echo "Killing processes on port $1..."
+while IFS= read -r pid; do
+  kill "$pid"
+done <<<"$pids"
