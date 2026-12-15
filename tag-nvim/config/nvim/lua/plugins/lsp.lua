@@ -4,6 +4,12 @@ local icons = require("globals.icons")
 
 return {
   {
+    -- Provides base server configurations resolved by `vim.lsp.config`
+    -- alongside our overrides in `after/lsp/*.lua`.
+    "neovim/nvim-lspconfig",
+    lazy = false,
+  },
+  {
     "mason-org/mason.nvim",
     init = function()
       local handlers = require("utils.lsp.handlers")

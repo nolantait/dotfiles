@@ -15,6 +15,7 @@ local M = {
     "python_ruff",
     "python_ty",
     "ruby",
+    "sql",
     "godot",
     "wowlua_ls",
   },
