@@ -131,6 +131,13 @@ for cmd in tmux nvim mise bat eza fzf jq rg gh delta shellcheck; do
   fi
 done
 
+if ! command -v lua-language-server >/dev/null 2>&1 \
+  && [ ! -x "$HOME/.local/share/nvim/mason/bin/lua-language-server" ] \
+  && [ ! -x "$HOME/.local/bin/lua-language-server" ]; then
+  missing_recommended=$((missing_recommended + 1))
+  warn "[deps] missing recommended command: lua-language-server"
+fi
+
 if [ "$missing_core" -eq 0 ] && [ "$missing_recommended" -eq 0 ]; then
   ok "[deps] all required and recommended commands found"
 elif [ "$missing_recommended" -gt 0 ]; then

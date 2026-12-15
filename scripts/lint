@@ -25,6 +25,7 @@ Usage: scripts/lint
 Runs read-only lint checks against the dotfiles in this repository:
   - shell syntax for zsh/bash/sh configs and scripts, plus shellcheck
   - config file syntax (JSON, YAML, TOML, Lua, Ruby, Python, tmux, git)
+  - Neovim Lua config diagnostics via lua-language-server
   - repository hygiene (shebangs/exec bits, broken symlinks, conflict
     markers, missing trailing newlines, duplicate aliases)
 
@@ -445,6 +446,119 @@ if [ -f "$ROOT/tag-git/gitconfig" ]; then
 fi
 
 printf '  checked %d config file(s)\n' "$config_checked"
+
+# ---------------------------------------------------------------------------
+# Neovim Lua workspace (lua-language-server)
+# ---------------------------------------------------------------------------
+
+nvim_dir="$ROOT/tag-nvim/config/nvim"
+if [ -d "$nvim_dir" ]; then
+  lua_ls=""
+  if command -v lua-language-server >/dev/null 2>&1; then
+    lua_ls=$(command -v lua-language-server)
+  elif [ -x "$HOME/.local/share/nvim/mason/bin/lua-language-server" ]; then
+    lua_ls="$HOME/.local/share/nvim/mason/bin/lua-language-server"
+  elif [ -x "$HOME/.local/bin/lua-language-server" ]; then
+    lua_ls="$HOME/.local/bin/lua-language-server"
+  fi
+
+  if [ -z "$lua_ls" ]; then
+    warn "[lua-language-server] not installed; skipped Neovim Lua workspace check"
+  elif ! command -v nvim >/dev/null 2>&1; then
+    warn "[lua-language-server] nvim not installed (needed for VIMRUNTIME); skipped Neovim Lua workspace check"
+  else
+    vim_runtime=${VIMRUNTIME:-}
+    if [ -z "$vim_runtime" ]; then
+      vim_runtime=$(nvim --clean --headless +'lua io.write(vim.env.VIMRUNTIME)' +qa 2>/dev/null)
+    fi
+
+    if [ -z "$vim_runtime" ] || [ ! -d "$vim_runtime" ]; then
+      warn "[lua-language-server] could not determine Neovim VIMRUNTIME; skipped Neovim Lua workspace check"
+    else
+      luals_tmp=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-luals.XXXXXX")
+      cat > "$luals_tmp/luarc.json" <<'JSON'
+{
+  "runtime.version": "LuaJIT",
+  "runtime.path": ["lua/?.lua", "lua/?/init.lua"],
+  "diagnostics.globals": ["vim"],
+  "workspace.checkThirdParty": false,
+  "workspace.library": ["${env:VIMRUNTIME}"]
+}
+JSON
+      VIMRUNTIME="$vim_runtime" "$lua_ls" \
+        --check="$nvim_dir" \
+        --configpath="$luals_tmp/luarc.json" \
+        --logpath="$luals_tmp/log" \
+        --metapath="$luals_tmp/meta" \
+        --check_format=json \
+        --check_out_path="$luals_tmp/result.json" \
+        --checklevel=Warning >/dev/null 2>"$luals_tmp/stderr"
+
+      result_file="$luals_tmp/result.json"
+      if [ ! -s "$result_file" ]; then
+        report_fail lua-language-server tag-nvim/config/nvim "$(head -n 8 "$luals_tmp/stderr" 2>/dev/null)"
+      elif command -v jq >/dev/null 2>&1; then
+        diag_output=$(jq -r --arg prefix "file://$ROOT/" '
+          to_entries[]
+          | (.key | ltrimstr($prefix)) as $path
+          | .value[]
+          | [
+              $path,
+              ((.range.start.line + 1) | tostring),
+              ((.range.start.character + 1) | tostring),
+              (if .severity == 1 then "error" elif .severity == 2 then "warning" else "info" end),
+              ((.message | split("\n")[0]) | gsub("\t"; " ")),
+              (.code // "unknown")
+            ]
+          | @tsv
+        ' "$result_file" 2>/dev/null)
+        while IFS=$'\t' read -r rel line col severity message code; do
+          [ -n "${rel:-}" ] || continue
+          entry="[lua-language-server] $rel:$line:$col: $message ($code)"
+          if [ "$severity" = "error" ]; then
+            fail "$entry"
+          else
+            warn "$entry"
+          fi
+        done <<< "$diag_output"
+      elif command -v python3 >/dev/null 2>&1; then
+        diag_output=$(python3 - "$result_file" "$ROOT" <<'PY'
+import json
+import sys
+
+result_file, root = sys.argv[1], sys.argv[2]
+prefix = "file://" + root + "/"
+with open(result_file) as fh:
+    data = json.load(fh)
+for uri, diags in sorted(data.items()):
+    rel = uri[len(prefix):] if uri.startswith(prefix) else uri
+    for diag in diags:
+        start = diag.get("range", {}).get("start", {})
+        severity = {1: "error", 2: "warning", 3: "info", 4: "hint"}.get(diag.get("severity"), "info")
+        msg = diag.get("message", "").split("\n", 1)[0].replace("\t", " ")
+        code = diag.get("code", "unknown")
+        print(f"{rel}\t{start.get('line', 0) + 1}\t{start.get('character', 0) + 1}\t{severity}\t{msg}\t{code}")
+PY
+)
+        while IFS=$'\t' read -r rel line col severity message code; do
+          [ -n "${rel:-}" ] || continue
+          entry="[lua-language-server] $rel:$line:$col: $message ($code)"
+          if [ "$severity" = "error" ]; then
+            fail "$entry"
+          else
+            warn "$entry"
+          fi
+        done <<< "$diag_output"
+      else
+        warn "[lua-language-server] neither jq nor python3 installed; could not parse Lua diagnostics"
+      fi
+
+      lua_workspace_files=$(find "$nvim_dir" -type f -name '*.lua' | wc -l | tr -d ' ')
+      printf '  lua-language-server: checked %s neovim Lua file(s)\n' "$lua_workspace_files"
+      rm -rf "$luals_tmp"
+    fi
+  fi
+fi
 
 # ---------------------------------------------------------------------------
 # Repository hygiene
