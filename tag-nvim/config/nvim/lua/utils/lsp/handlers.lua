@@ -148,8 +148,69 @@ end
 
 setup_ruby_resync()
 
+local function setup_keymaps(buffer)
+  local map = function(lhs, rhs, desc)
+    vim.keymap.set("n", lhs, rhs, { buffer = buffer, desc = desc })
+  end
+
+  map("gT", function()
+    vim.lsp.buf.type_definition()
+  end, "Go to type definition")
+
+  map("gd", function()
+    vim.lsp.buf.definition()
+  end, "Go to definition")
+
+  map("K", function()
+    vim.lsp.buf.hover()
+  end, "Show hover")
+
+  map("<Leader>rn", function()
+    vim.lsp.buf.rename()
+  end, "Rename symbol")
+
+  map("<Leader>ca", function()
+    vim.lsp.buf.code_action()
+  end, "Code action")
+
+  map("gR", function()
+    vim.lsp.buf.references()
+  end, "Go to references")
+
+  map("gi", function()
+    vim.lsp.buf.implementation()
+  end, "Go to implementation")
+
+  map("?", function()
+    vim.diagnostic.open_float({ max_height = 400 })
+  end, "Open diagnostic float window")
+
+  map("[d", function()
+    vim.diagnostic.jump({
+      count = -1,
+      on_jump = function(_, bufnr)
+        vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor" })
+      end,
+    })
+  end, "Go to previous diagnostic")
+
+  map("]d", function()
+    vim.diagnostic.jump({
+      count = 1,
+      on_jump = function(_, bufnr)
+        vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor" })
+      end,
+    })
+  end, "Go to next diagnostic")
+
+  map("<leader>ih", function()
+    vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled())
+  end, "Toggle inlay hints")
+end
+
 function M.on_attach(client, buffer)
   lsp_attach_navic(client, buffer)
+  setup_keymaps(buffer)
 
   local cap = client.server_capabilities
 
