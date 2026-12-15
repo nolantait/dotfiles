@@ -35,16 +35,17 @@ upterm host \
   --server ssh://RELAY_HOST:2222 \
   --authorized-keys ~/.ssh/authorized_keys \
   --force-command 'tmux attach -t pair-programming' \
-  --no-exec --no-sftp --no-forwarding \
-  --join-timeout 10m --hide-client-ip \
+  --join-timeout 10m --no-sftp --hide-client-ip \
   -- tmux new -A -s pair-programming
 ```
 
 - `tmux new -A -s pair-programming` creates the shared session, or attaches to it
   if it is already running. Use `-s` (name); `-t` is tmux's target/group option.
 - `--force-command` makes each guest's shell land in that tmux session.
-- `--no-exec --no-sftp --no-forwarding` deny guests extra commands, file
-  transfer, and port forwarding.
+- `--no-sftp` denies file transfer. Other capabilities (extra commands, port
+  forwarding) are not pre-granted and require interactive approval in the host
+  terminal via upterm's `~a` escape; use `--no-exec` and `--no-forwarding` to
+  deny them outright if you never want to approve them.
 - `--join-timeout 10m` ends the session if nobody joins, so a link you post and
   forget does not stay live forever.
 - Override with `PAIR_JOIN_TIMEOUT`, `PAIR_TMUX_SESSION`,
@@ -81,10 +82,17 @@ brew upgrade --cask upterm
 ## Tips
 
 - `upterm session current` inside tmux needs the admin env var carried into the
-  session. Add to `~/.tmux.conf`:
+  session. `~/.tmux.conf` carries `UPTERM_ADMIN_SOCKET`; add
+  `UPTERM_SESSION_NAME` too if you want it available inside tmux:
   ```conf
   set-option -ga update-environment " UPTERM_ADMIN_SOCKET UPTERM_SESSION_NAME"
   ```
+- tmux defaults to `window-size latest`, which resizes the shared window to
+  whichever connected client was most recently active. With clients of
+  different sizes that makes the window flip back and forth on every
+  interaction. `~/.tmux.conf` sets `window-size smallest` so everyone sees the
+  full window at a stable size; change it to `largest` if smaller guests should
+  see only a cropped viewport instead.
 - `upterm attach NAME` reattaches a detached session; `~.` detaches.
 - Host logs live in `~/.local/state/upterm/upterm.log`; the script uses
   `--hide-client-ip`. The log is readable by your user, so `chmod 600` it if

@@ -22,3 +22,7 @@
 # accept: false        # --accept also enables sftp
 # read-only: false
 # hide-client-ip: false
+#
+# Capabilities not explicitly granted are asked for interactively via upterm's
+# ~a escape on the host terminal, or denied when no approval terminal is
+# available. The pair-program script passes --no-sftp to deny file transfer.
