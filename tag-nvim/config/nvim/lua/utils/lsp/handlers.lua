@@ -18,10 +18,15 @@ local function lsp_attach_navic(client, bufnr)
   end
 end
 
+-- Created once so attaching to a new buffer doesn't clear the buffer-local
+-- autocmds registered for previously attached buffers.
+local highlight_augroup = vim.api.nvim_create_augroup("tainted/lsp-highlight", {
+  clear = true,
+})
+
 -- Set up LSP highlight references under the cursor
 local function setup_lsp_highlight(buffer)
-  local augroup =
-    vim.api.nvim_create_augroup("tainted/lsp-highlight", { clear = true })
+  local augroup = highlight_augroup
 
   vim.api.nvim_create_autocmd({ "CursorHold", "InsertLeave" }, {
     group = augroup,
