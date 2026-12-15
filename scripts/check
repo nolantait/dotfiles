@@ -1,0 +1,326 @@
+#!/usr/bin/env bash
+#
+# Run the dotfiles linter plus read-only healthchecks.
+#
+# Designed for both humans and LLM helpers:
+#   - runnable from any directory; does not modify files or prompts
+#   - clear FAIL/WARN/OK lines and an overall pass/fail summary
+#   - exits 1 if lint or a healthcheck fails, 0 otherwise (warnings allowed)
+#
+# Usage:
+#   scripts/check
+#   scripts/check --help
+
+set -u
+set -o pipefail
+
+ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 2
+cd "$ROOT" || exit 2
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  cat <<'USAGE'
+Usage: scripts/check
+
+Runs scripts/lint, then checks:
+  - host profile matches the current OS and repo is at ~/dotfiles
+  - required/recommended commands are installed
+  - rcm links for this host and tags are present and healthy
+  - files expected by hooks/configs exist (~/.psqlrc.local, antidote)
+  - git global identity is configured
+  - zsh interactive startup succeeds
+
+Output:
+  FAIL  ...   (causes exit status 1)
+  WARN  ...   (does not cause a non-zero exit status)
+  OK    ...
+USAGE
+  exit 0
+fi
+
+errors=0
+warnings=0
+
+fail() {
+  errors=$((errors + 1))
+  printf 'FAIL  %s\n' "$*"
+}
+
+warn() {
+  warnings=$((warnings + 1))
+  printf 'WARN  %s\n' "$*"
+}
+
+ok() {
+  printf 'OK    %s\n' "$*"
+}
+
+detail() {
+  while IFS= read -r line; do
+    printf '        %s\n' "$line"
+  done
+}
+
+section() {
+  printf '\n== %s ==\n' "$1"
+}
+
+# ---------------------------------------------------------------------------
+# Lint
+# ---------------------------------------------------------------------------
+
+section "lint"
+"$ROOT/scripts/lint"
+lint_rc=$?
+if [ "$lint_rc" -eq 0 ]; then
+  lint_status="ok"
+else
+  lint_status="failed"
+fi
+
+# ---------------------------------------------------------------------------
+# Environment
+# ---------------------------------------------------------------------------
+
+section "environment"
+
+os_name=$(uname -s 2>/dev/null || printf 'Unknown')
+host=""
+case "$os_name" in
+  Darwin) host="macos" ;;
+  Linux) host="linux" ;;
+  *)
+    host=$(printf '%s' "$os_name" | tr '[:upper:]' '[:lower:]')
+    warn "[env] unrecognized OS: $os_name"
+    ;;
+esac
+
+ok "[env] OS: $os_name (host profile: $host)"
+
+if [ -d "$ROOT/host-$host" ]; then
+  ok "[env] host profile directory: host-$host"
+else
+  fail "[env] missing host profile directory: host-$host"
+fi
+
+expected_root="$HOME/dotfiles"
+if [ "$ROOT" = "$expected_root" ]; then
+  ok "[env] repository at ~/dotfiles"
+else
+  warn "[env] repository is at $ROOT (bin/update-dotfiles expects ~/dotfiles)"
+fi
+
+# ---------------------------------------------------------------------------
+# Dependencies
+# ---------------------------------------------------------------------------
+
+section "dependencies"
+
+missing_core=0
+for cmd in git zsh rcup rcdn; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    missing_core=$((missing_core + 1))
+    fail "[deps] missing required command: $cmd"
+  fi
+done
+
+missing_recommended=0
+for cmd in tmux nvim mise bat eza fzf jq rg gh delta shellcheck; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    missing_recommended=$((missing_recommended + 1))
+    warn "[deps] missing recommended command: $cmd"
+  fi
+done
+
+if [ "$missing_core" -eq 0 ] && [ "$missing_recommended" -eq 0 ]; then
+  ok "[deps] all required and recommended commands found"
+elif [ "$missing_recommended" -gt 0 ]; then
+  if [ "$host" = "macos" ]; then
+    printf '      hint: install from host-macos/Brewfile (brew bundle)\n'
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# rcm links
+# ---------------------------------------------------------------------------
+
+section "rcm links"
+
+if ! command -v lsrc >/dev/null 2>&1; then
+  warn "[rcm] lsrc not installed; skipped link check"
+elif [ ! -f "$ROOT/rcrc" ]; then
+  fail "[rcm] missing rcrc at $ROOT/rcrc"
+else
+  tags=()
+  lsrc_args=()
+  tag_names=""
+  rcup_hint="env RCRC=\"$ROOT/rcrc\" rcup -B $host"
+  for d in "$ROOT"/tag-*; do
+    [ -d "$d" ] || continue
+    tag=${d##*/tag-}
+    tags+=("$tag")
+    lsrc_args+=(-t "$tag")
+    tag_names="${tag_names:+$tag_names }$tag"
+    rcup_hint="$rcup_hint -t $tag"
+  done
+
+  if [ "${#tags[@]}" -gt 0 ]; then
+    lsrc_out=$(RCRC="$ROOT/rcrc" lsrc -B "$host" "${lsrc_args[@]}" 2>&1)
+    lsrc_rc=$?
+  else
+    lsrc_out=$(RCRC="$ROOT/rcrc" lsrc -B "$host" 2>&1)
+    lsrc_rc=$?
+  fi
+
+  if [ "$lsrc_rc" -ne 0 ]; then
+    fail "[rcm] lsrc failed"
+    printf '%s\n' "$lsrc_out" | head -n 8 | detail
+  else
+    link_total=0
+    missing_links=0
+    missing_sample=""
+    broken_links=0
+    broken_sources=0
+    conflicts=0
+    drifted=0
+
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      dest=${line%%:*}
+      src=${line#*:}
+      [ "$dest" != "$line" ] || continue
+      link_total=$((link_total + 1))
+
+      if [ ! -e "$src" ] && [ ! -L "$src" ]; then
+        broken_sources=$((broken_sources + 1))
+        fail "[rcm] source missing in repo: $src"
+        continue
+      fi
+
+      copy_file=0
+      case "$src" in
+        "$ROOT"/gitconfig|"$ROOT"/tag-*/gitconfig|"$ROOT"/git_template/*|"$ROOT"/tag-*/git_template/*)
+          copy_file=1
+          ;;
+      esac
+
+      if [ -L "$dest" ]; then
+        if [ ! -e "$dest" ]; then
+          broken_links=$((broken_links + 1))
+          fail "[rcm] broken link: $dest -> $(readlink "$dest")"
+        elif [ "$(readlink "$dest")" != "$src" ]; then
+          conflicts=$((conflicts + 1))
+          warn "[rcm] $dest points to $(readlink "$dest"), expected $src"
+        fi
+      elif [ -e "$dest" ]; then
+        if [ "$copy_file" -eq 1 ]; then
+          if ! cmp -s "$src" "$dest"; then
+            drifted=$((drifted + 1))
+            warn "[rcm] copied file differs from repo: $dest (run: $rcup_hint)"
+          fi
+        else
+          conflicts=$((conflicts + 1))
+          warn "[rcm] expected symlink but found existing path: $dest (run: $rcup_hint)"
+        fi
+      else
+        missing_links=$((missing_links + 1))
+        if [ "$missing_links" -le 5 ]; then
+          missing_sample="${missing_sample}${dest}"$'\n'
+        fi
+      fi
+    done <<< "$lsrc_out"
+
+    if [ "$missing_links" -gt 0 ]; then
+      warn "[rcm] $missing_links of $link_total expected link(s) not installed (run: $rcup_hint)"
+      if [ -n "$missing_sample" ]; then
+        printf '%s' "$missing_sample" | detail
+      fi
+    fi
+
+    if [ "$link_total" -eq 0 ]; then
+      fail "[rcm] lsrc returned no links"
+    elif [ "$missing_links" -eq 0 ] && [ "$broken_links" -eq 0 ] && [ "$broken_sources" -eq 0 ] && [ "$conflicts" -eq 0 ] && [ "$drifted" -eq 0 ]; then
+      ok "[rcm] all $link_total expected link(s) installed (host: $host, tags: ${tag_names:-none})"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# Runtime files
+# ---------------------------------------------------------------------------
+
+section "runtime files"
+
+if [ -f "$HOME/.psqlrc.local" ]; then
+  ok "[files] ~/.psqlrc.local exists"
+else
+  fail "[files] ~/.psqlrc.local is missing (run hooks/post-up or: touch ~/.psqlrc.local)"
+fi
+
+if [ -f "$HOME/.antidote/antidote.zsh" ]; then
+  ok "[files] antidote installed at ~/.antidote"
+else
+  warn "[files] antidote missing at ~/.antidote (zshrc will clone it on next shell start)"
+fi
+
+# ---------------------------------------------------------------------------
+# Git config
+# ---------------------------------------------------------------------------
+
+section "git"
+
+if ! command -v git >/dev/null 2>&1; then
+  warn "[git] git not installed; skipped git config checks"
+else
+  git_name=$(git config --includes --global user.name 2>/dev/null || true)
+  git_email=$(git config --includes --global user.email 2>/dev/null || true)
+  if [ -n "$git_name" ] && [ -n "$git_email" ]; then
+    ok "[git] identity: $git_name <$git_email>"
+  else
+    if [ -z "$git_name" ]; then
+      warn "[git] global user.name is not configured"
+    fi
+    if [ -z "$git_email" ]; then
+      warn "[git] global user.email is not configured"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# Shell startup
+# ---------------------------------------------------------------------------
+
+section "shell startup"
+
+if ! command -v zsh >/dev/null 2>&1; then
+  warn "[shell] zsh not installed; skipped startup check"
+elif [ ! -f "$HOME/.zshrc" ]; then
+  warn "[shell] ~/.zshrc not found; skipped zsh startup check"
+elif [ ! -f "$HOME/.antidote/antidote.zsh" ]; then
+  warn "[shell] antidote missing; skipped zsh startup check to avoid network clone"
+else
+  tmp_file=$(mktemp "${TMPDIR:-/tmp}/dotfiles-check.XXXXXX")
+  env HISTFILE=/dev/null zsh -i -c 'exit' >/dev/null 2>"$tmp_file"
+  zsh_rc=$?
+  zsh_err=$(head -n 1 "$tmp_file" 2>/dev/null || true)
+  rm -f "$tmp_file"
+  if [ "$zsh_rc" -ne 0 ]; then
+    fail "[shell] zsh interactive startup failed (exit $zsh_rc): $zsh_err"
+  elif [ -n "$zsh_err" ]; then
+    warn "[shell] zsh interactive startup wrote to stderr: $zsh_err"
+  else
+    ok "[shell] zsh interactive startup"
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# Summary
+# ---------------------------------------------------------------------------
+
+printf '\n'
+if [ "$lint_rc" -eq 0 ] && [ "$errors" -eq 0 ]; then
+  printf 'check: PASS (lint %s, %d health warning(s))\n' "$lint_status" "$warnings"
+  exit 0
+else
+  printf 'check: FAIL (lint %s, %d health error(s), %d health warning(s))\n' "$lint_status" "$errors" "$warnings"
+  exit 1
+fi

@@ -1,0 +1,516 @@
+#!/usr/bin/env bash
+#
+# Lint these dotfiles without modifying anything.
+#
+# Designed for both humans and LLM helpers:
+#   - always runnable from any directory (resolves the repo root itself)
+#   - never prompts or edits files
+#   - stable, grep-friendly output: FAIL/WARN lines and a one-line summary
+#   - exits 1 on errors, 0 when only warnings (or nothing) are found
+#
+# Usage:
+#   scripts/lint
+#   scripts/lint --help
+
+set -u
+set -o pipefail
+
+ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 2
+cd "$ROOT" || exit 2
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  cat <<'USAGE'
+Usage: scripts/lint
+
+Runs read-only lint checks against the dotfiles in this repository:
+  - shell syntax for zsh/bash/sh configs and scripts, plus shellcheck
+  - config file syntax (JSON, YAML, TOML, Lua, Ruby, Python, tmux, git)
+  - repository hygiene (shebangs/exec bits, broken symlinks, conflict
+    markers, missing trailing newlines, duplicate aliases)
+
+Output:
+  FAIL  [check] path message     (causes exit status 1)
+  WARN  [check] path message     (does not cause a non-zero exit status)
+
+Use scripts/check to also run machine healthchecks.
+USAGE
+  exit 0
+fi
+
+errors=0
+warnings=0
+
+fail() {
+  errors=$((errors + 1))
+  printf 'FAIL  %s\n' "$*"
+}
+
+warn() {
+  warnings=$((warnings + 1))
+  printf 'WARN  %s\n' "$*"
+}
+
+detail() {
+  while IFS= read -r line; do
+    printf '        %s\n' "$line"
+  done
+}
+
+section() {
+  printf '\n== %s ==\n' "$1"
+}
+
+report_fail() {
+  # report_fail label file output
+  local label=$1 file=$2 output=${3:-}
+  fail "[$label] $file"
+  if [ -n "$output" ]; then
+    printf '%s\n' "$output" | head -n 8 | detail
+  fi
+}
+
+is_text() {
+  [ -f "$1" ] && [ -s "$1" ] && LC_ALL=C grep -Iq . "$1" 2>/dev/null
+}
+
+first_line() {
+  local line=""
+  IFS= read -r line < "$1" 2>/dev/null || true
+  printf '%s' "$line"
+}
+
+shebang_interp() {
+  # shebang_interp "#!..." -> interpreter basename (unwraps /usr/bin/env)
+  local line=${1#\#!}
+  local parts=()
+  read -r -a parts <<< "$line"
+  local i=0 word=""
+  while [ "$i" -lt "${#parts[@]}" ]; do
+    word=${parts[$i]}
+    i=$((i + 1))
+    case "$word" in
+      -S|-*|=*) ;;
+      *) break ;;
+    esac
+  done
+  if [ "${word##*/}" = "env" ]; then
+    while [ "$i" -lt "${#parts[@]}" ]; do
+      word=${parts[$i]}
+      i=$((i + 1))
+      case "$word" in
+        -*) ;;
+        *=*) ;;
+        *) break ;;
+      esac
+    done
+  fi
+  printf '%s' "${word##*/}"
+}
+
+# ---------------------------------------------------------------------------
+# Collect files (tracked + untracked non-ignored, so new files get linted too)
+# ---------------------------------------------------------------------------
+
+files=()
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  while IFS= read -r -d '' f; do
+    if [ -e "$f" ] || [ -L "$f" ]; then
+      files+=("$f")
+    fi
+  done < <(git -C "$ROOT" ls-files -z --cached --others --exclude-standard)
+else
+  while IFS= read -r -d '' f; do
+    files+=("${f#./}")
+  done < <(find . \( -path './.git' -o -path './.git/*' \) -prune -o \( -type f -o -type l \) -print0)
+fi
+
+zsh_files=()
+bash_files=()
+sh_files=()
+shellcheck_files=()
+json_files=()
+yaml_files=()
+toml_files=()
+lua_files=()
+ruby_files=()
+python_files=()
+symlinks=()
+
+for f in "${files[@]}"; do
+  if [ -L "$f" ]; then
+    symlinks+=("$f")
+    continue
+  fi
+  [ -f "$f" ] || continue
+
+  case "$f" in
+    *.json) json_files+=("$f") ;;
+    *.yml|*.yaml) yaml_files+=("$f") ;;
+    *.toml) toml_files+=("$f") ;;
+    *.lua) lua_files+=("$f") ;;
+    *.py) python_files+=("$f") ;;
+    *.rb) ruby_files+=("$f") ;;
+    irbrc) ruby_files+=("$f") ;;
+  esac
+
+  line=$(first_line "$f")
+  classified=0
+  if [ "${line#\#!}" != "$line" ]; then
+    interp=$(shebang_interp "$line")
+    case "$interp" in
+      zsh)
+        zsh_files+=("$f")
+        ;;
+      bash)
+        bash_files+=("$f")
+        shellcheck_files+=("$f")
+        ;;
+      sh|dash|ash|ksh|busybox)
+        sh_files+=("$f")
+        shellcheck_files+=("$f")
+        ;;
+      ruby)
+        case "$f" in
+          *.rb|irbrc) ;;
+          *) ruby_files+=("$f") ;;
+        esac
+        ;;
+      python|python3)
+        case "$f" in
+          *.py) ;;
+          *) python_files+=("$f") ;;
+        esac
+        ;;
+    esac
+    classified=1
+  fi
+
+  if [ "$classified" -eq 0 ]; then
+    case "$f" in
+      zshrc|zshenv|zprofile|aliases|zsh/*|host-*/aliases.host|host-*/zshrc.host|host-*/zshenv.host|host-*/zprofile.host)
+        zsh_files+=("$f")
+        ;;
+      bashrc|bash_profile|bash_logout|profile)
+        bash_files+=("$f")
+        ;;
+      *.sh)
+        bash_files+=("$f")
+        shellcheck_files+=("$f")
+        ;;
+    esac
+  fi
+done
+
+printf 'Linting dotfiles in %s (%d files)\n' "$ROOT" "${#files[@]}"
+
+# ---------------------------------------------------------------------------
+# Shell syntax
+# ---------------------------------------------------------------------------
+
+section "shell syntax"
+shell_checked=0
+
+if [ "${#zsh_files[@]}" -gt 0 ]; then
+  if command -v zsh >/dev/null 2>&1; then
+    for f in "${zsh_files[@]}"; do
+      shell_checked=$((shell_checked + 1))
+      out=$(zsh -n "$f" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        report_fail zsh-syntax "$f" "$out"
+      fi
+    done
+  else
+    warn "[zsh-syntax] zsh not installed; skipped ${#zsh_files[@]} file(s)"
+  fi
+fi
+
+if [ "${#bash_files[@]}" -gt 0 ]; then
+  if command -v bash >/dev/null 2>&1; then
+    for f in "${bash_files[@]}"; do
+      shell_checked=$((shell_checked + 1))
+      out=$(bash -n "$f" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        report_fail bash-syntax "$f" "$out"
+      fi
+    done
+  else
+    warn "[bash-syntax] bash not installed; skipped ${#bash_files[@]} file(s)"
+  fi
+fi
+
+if [ "${#sh_files[@]}" -gt 0 ]; then
+  if command -v sh >/dev/null 2>&1; then
+    for f in "${sh_files[@]}"; do
+      shell_checked=$((shell_checked + 1))
+      out=$(sh -n "$f" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        report_fail sh-syntax "$f" "$out"
+      fi
+    done
+  else
+    warn "[sh-syntax] sh not installed; skipped ${#sh_files[@]} file(s)"
+  fi
+fi
+
+if [ "${#shellcheck_files[@]}" -gt 0 ]; then
+  if command -v shellcheck >/dev/null 2>&1; then
+    for f in "${shellcheck_files[@]}"; do
+      case "$f" in
+        config/ranger/scope.sh) continue ;; # vendored ranger script
+      esac
+      shell_checked=$((shell_checked + 1))
+      out=$(shellcheck -S warning -f gcc "$f" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ] && [ -n "$out" ]; then
+        if printf '%s\n' "$out" | grep -q ': error: '; then
+          report_fail shellcheck "$f" "$out"
+        else
+          warn "[shellcheck] $f"
+          printf '%s\n' "$out" | detail
+        fi
+      fi
+    done
+  else
+    warn "[shellcheck] shellcheck not installed; skipped shellcheck"
+  fi
+fi
+
+printf '  checked %d shell file(s)\n' "$shell_checked"
+
+# ---------------------------------------------------------------------------
+# Config syntax
+# ---------------------------------------------------------------------------
+
+section "config syntax"
+config_checked=0
+
+# JSON
+if [ "${#json_files[@]}" -gt 0 ]; then
+  if command -v jq >/dev/null 2>&1; then
+    for f in "${json_files[@]}"; do
+      config_checked=$((config_checked + 1))
+      out=$(jq empty "$f" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        report_fail json "$f" "$out"
+      fi
+    done
+  elif command -v python3 >/dev/null 2>&1; then
+    for f in "${json_files[@]}"; do
+      config_checked=$((config_checked + 1))
+      out=$(python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        report_fail json "$f" "$(printf '%s\n' "$out" | tail -n 1)"
+      fi
+    done
+  else
+    warn "[json] neither jq nor python3 installed; skipped ${#json_files[@]} file(s)"
+  fi
+fi
+
+# YAML
+if [ "${#yaml_files[@]}" -gt 0 ]; then
+  if command -v ruby >/dev/null 2>&1; then
+    for f in "${yaml_files[@]}"; do
+      config_checked=$((config_checked + 1))
+      out=$(ruby -ryaml -e 'YAML.load_file(ARGV[0], aliases: true)' "$f" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        report_fail yaml "$f" "$(printf '%s\n' "$out" | grep -m 3 -v '^$')"
+      fi
+    done
+  else
+    warn "[yaml] ruby not installed; skipped ${#yaml_files[@]} file(s)"
+  fi
+fi
+
+# TOML
+if [ "${#toml_files[@]}" -gt 0 ]; then
+  if command -v python3 >/dev/null 2>&1 && python3 -c 'import tomllib' >/dev/null 2>&1; then
+    for f in "${toml_files[@]}"; do
+      config_checked=$((config_checked + 1))
+      out=$(python3 -c 'import sys,tomllib; tomllib.load(open(sys.argv[1],"rb"))' "$f" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        report_fail toml "$f" "$(printf '%s\n' "$out" | tail -n 1)"
+      fi
+    done
+  else
+    warn "[toml] python3 with tomllib not available; skipped ${#toml_files[@]} file(s)"
+  fi
+fi
+
+# Lua
+if [ "${#lua_files[@]}" -gt 0 ]; then
+  lua_bin=""
+  lua_mode=""
+  for cand in luac luac5.1 luac5.4; do
+    if command -v "$cand" >/dev/null 2>&1; then
+      lua_bin=$cand
+      lua_mode=luac
+      break
+    fi
+  done
+  if [ -z "$lua_bin" ] && command -v luajit >/dev/null 2>&1; then
+    lua_bin=luajit
+    lua_mode=luajit
+  fi
+  if [ -n "$lua_bin" ]; then
+    for f in "${lua_files[@]}"; do
+      config_checked=$((config_checked + 1))
+      if [ "$lua_mode" = luac ]; then
+        out=$("$lua_bin" -p "$f" 2>&1)
+        rc=$?
+      else
+        out=$("$lua_bin" -bl "$f" 2>&1 >/dev/null)
+        rc=$?
+      fi
+      if [ "$rc" -ne 0 ]; then
+        report_fail lua "$f" "$out"
+      fi
+    done
+  else
+    warn "[lua] no luac/luajit installed; skipped ${#lua_files[@]} file(s)"
+  fi
+fi
+
+# Ruby
+if [ "${#ruby_files[@]}" -gt 0 ]; then
+  if command -v ruby >/dev/null 2>&1; then
+    for f in "${ruby_files[@]}"; do
+      config_checked=$((config_checked + 1))
+      out=$(ruby -c "$f" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        report_fail ruby "$f" "$out"
+      fi
+    done
+  else
+    warn "[ruby] ruby not installed; skipped ${#ruby_files[@]} file(s)"
+  fi
+fi
+
+# Python
+if [ "${#python_files[@]}" -gt 0 ]; then
+  if command -v python3 >/dev/null 2>&1; then
+    for f in "${python_files[@]}"; do
+      config_checked=$((config_checked + 1))
+      out=$(python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), filename=sys.argv[1])' "$f" 2>&1)
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        report_fail python "$f" "$(printf '%s\n' "$out" | tail -n 1)"
+      fi
+    done
+  else
+    warn "[python] python3 not installed; skipped ${#python_files[@]} file(s)"
+  fi
+fi
+
+# tmux
+if [ -f "$ROOT/tmux.conf" ]; then
+  config_checked=$((config_checked + 1))
+  if command -v tmux >/dev/null 2>&1; then
+    sock="dotfiles-lint-$$"
+    if tmux -L "$sock" -f /dev/null new-session -d -s lint >/dev/null 2>&1; then
+      out=$(tmux -L "$sock" source-file "$ROOT/tmux.conf" 2>&1)
+      rc=$?
+      tmux -L "$sock" kill-server >/dev/null 2>&1 || true
+      if [ "$rc" -ne 0 ]; then
+        report_fail tmux tmux.conf "$out"
+      fi
+    else
+      warn "[tmux] could not start isolated tmux server; skipped tmux.conf"
+    fi
+  else
+    warn "[tmux] tmux not installed; skipped tmux.conf"
+  fi
+fi
+
+# Git config
+if [ -f "$ROOT/tag-git/gitconfig" ]; then
+  config_checked=$((config_checked + 1))
+  if command -v git >/dev/null 2>&1; then
+    out=$(git config --file "$ROOT/tag-git/gitconfig" --list 2>&1 >/dev/null)
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+      report_fail gitconfig tag-git/gitconfig "$out"
+    fi
+  else
+    warn "[gitconfig] git not installed; skipped tag-git/gitconfig"
+  fi
+fi
+
+printf '  checked %d config file(s)\n' "$config_checked"
+
+# ---------------------------------------------------------------------------
+# Repository hygiene
+# ---------------------------------------------------------------------------
+
+section "repository hygiene"
+
+# Broken symlinks
+if [ "${#symlinks[@]}" -gt 0 ]; then
+  for f in "${symlinks[@]}"; do
+    if [ ! -e "$f" ]; then
+      warn "[symlink] $f -> $(readlink "$f") (target is missing)"
+    fi
+  done
+fi
+
+# Per-file checks
+for f in "${files[@]}"; do
+  [ -L "$f" ] && continue
+  [ -f "$f" ] || continue
+
+  line=$(first_line "$f")
+  if [ "${line#\#!}" != "$line" ]; then
+    if [ ! -x "$f" ]; then
+      fail "[executable] $f has a shebang but is not executable"
+    fi
+  elif [ -x "$f" ] && is_text "$f"; then
+    warn "[shebang] $f is executable but has no shebang"
+  fi
+
+  case "$f" in
+    *.md) continue ;;
+  esac
+  is_text "$f" || continue
+
+  if matches=$(grep -nE '^(<<<<<<< |=======$|>>>>>>> )' "$f" 2>/dev/null); then
+    fail "[conflict] $f has merge conflict markers"
+    printf '%s\n' "$matches" | head -n 4 | detail
+  fi
+
+  if [ -n "$(tail -c 1 "$f")" ]; then
+    fail "[newline] $f is missing a trailing newline"
+  fi
+done
+
+# Duplicate aliases in the shared aliases file
+if [ -f aliases ]; then
+  dupes=$(grep -oE '^[[:space:]]*alias [A-Za-z0-9_-]+=' aliases 2>/dev/null \
+    | sed -E 's/^[[:space:]]*alias ([A-Za-z0-9_-]+)=.*/\1/' \
+    | sort | uniq -d)
+  if [ -n "$dupes" ]; then
+    warn "[aliases] duplicate alias definition(s) in aliases: $(printf '%s' "$dupes" | tr '\n' ' ')"
+  fi
+fi
+
+printf '  checked %d file(s)\n' "${#files[@]}"
+
+# ---------------------------------------------------------------------------
+# Summary
+# ---------------------------------------------------------------------------
+
+printf '\n'
+if [ "$errors" -eq 0 ]; then
+  printf 'lint: PASS (%d files checked, %d warning(s))\n' "${#files[@]}" "$warnings"
+  exit 0
+else
+  printf 'lint: FAIL (%d error(s), %d warning(s), %d files checked)\n' "$errors" "$warnings" "${#files[@]}"
+  exit 1
+fi

@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 
 # Transcode a video to a good-balance 1080p that's great for sharing online
 transcode-video-1080p() {

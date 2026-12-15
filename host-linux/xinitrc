@@ -7,6 +7,7 @@ if [ -d /etc/X11/xinit/xinitrc.d ]; then
 
   for file in /etc/X11/xinit/xinitrc.d/*; do
     if [ -x "$file" ]; then
+      # shellcheck source=/dev/null
       . "$file"
     fi
   done

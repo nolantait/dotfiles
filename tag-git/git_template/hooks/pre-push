@@ -3,5 +3,6 @@
 local_hook="$HOME"/.git_template.local/hooks/pre-push
 
 if [ -f "$local_hook" ]; then
+  # shellcheck source=/dev/null
   . "$local_hook"
 fi

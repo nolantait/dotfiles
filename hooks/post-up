@@ -45,17 +45,17 @@ if [[ -z "$os" ]]; then
   exit 1
 fi
 
-declare -A package_names
+typeset -A package_names
 package_names=(
-  [delta]="git-delta"
-  [bat]="bat"
-  [eza]="eza"
-  [mise]="mise"
-  [gh]="gh"
-  [nvim]="neovim"
-  [jq]="jq"
-  [fzf]="fzf"
-  [broot]="broot"
+  delta "git-delta"
+  bat "bat"
+  eza "eza"
+  mise "mise"
+  gh "gh"
+  nvim "neovim"
+  jq "jq"
+  fzf "fzf"
+  broot "broot"
 )
 
 # Define OS-specific package mappings
