@@ -10,7 +10,7 @@ return {
         multilines = {
           enabled = true,
           always_show = true,
-          tabstop = 2
+          tabstop = 2,
         },
         break_line = {
           -- Enable breaking messages after a specific length

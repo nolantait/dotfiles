@@ -47,6 +47,8 @@
       "scripts/check *": "allow",
       "scripts/lint": "allow",
       "scripts/lint *": "allow",
+      "scripts/format": "allow",
+      "scripts/format *": "allow",
       "bundle *": "allow",
       "cargo *": "allow",
       "cat *": "allow",

@@ -15,7 +15,7 @@ local M = {
     -- further input. This is particularly useful for mappings that
     -- involve multiple key presses or sequences, as it allows the mapping
     -- to be executed immediately without waiting for additional input.
-    nowait = true
+    nowait = true,
   },
 }
 

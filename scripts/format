@@ -1,0 +1,468 @@
+#!/usr/bin/env bash
+#
+# Format all files in these dotfiles.
+#
+# Designed for both humans and LLM helpers:
+#   - always runnable from any directory (resolves the repo root itself)
+#   - never prompts
+#   - stable, grep-friendly output and a one-line summary
+#   - uses the repo's own formatter config (stylua.toml, etc.)
+#   - skips missing formatters with a WARN instead of failing
+#   - exits 1 on formatter errors (or files needing formatting with --check)
+#
+# Usage:
+#   scripts/format
+#   scripts/format --check
+#   scripts/format --help
+
+set -u
+set -o pipefail
+
+ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 2
+cd "$ROOT" || exit 2
+
+mode="write"
+case "${1:-}" in
+  "")
+    ;;
+  -c|--check)
+    mode="check"
+    ;;
+  -h|--help)
+    cat <<'USAGE'
+Usage: scripts/format [--check]
+
+Formats repository files in place (or only reports changes with --check):
+  - Lua:          stylua (using tag-nvim/config/nvim/stylua.toml)
+  - bash/sh:      shfmt (zsh and vendored scripts are skipped)
+  - Python:       ruff format
+  - JSON/YAML/MD: prettier
+  - TOML:         taplo
+  - all text:     ensures a trailing newline
+
+Missing formatter commands are reported as WARN and skipped. Unsupported
+file types are left untouched.
+
+Output:
+  FORMATTED [tool] path      (write mode)
+  NEEDS FORMAT [tool] path   (--check mode)
+  FAIL [tool] path           (formatter error; causes exit status 1)
+  WARN ...                   (missing formatter; does not fail)
+USAGE
+    exit 0
+    ;;
+  *)
+    printf 'scripts/format: unknown argument: %s\n' "$1" >&2
+    printf "Try 'scripts/format --help'.\n" >&2
+    exit 2
+    ;;
+esac
+
+errors=0
+warnings=0
+changed=0
+needs=0
+
+fail() {
+  errors=$((errors + 1))
+  printf 'FAIL  %s\n' "$*"
+}
+
+warn() {
+  warnings=$((warnings + 1))
+  printf 'WARN  %s\n' "$*"
+}
+
+detail() {
+  while IFS= read -r line; do
+    printf '        %s\n' "$line"
+  done
+}
+
+section() {
+  printf '\n== %s ==\n' "$1"
+}
+
+is_text() {
+  [ -f "$1" ] && [ -s "$1" ] && LC_ALL=C grep -Iq . "$1" 2>/dev/null
+}
+
+first_line() {
+  local line=""
+  IFS= read -r line < "$1" 2>/dev/null || true
+  printf '%s' "$line"
+}
+
+shebang_interp() {
+  # shebang_interp "#!..." -> interpreter basename (unwraps /usr/bin/env)
+  local line=${1#\#!}
+  local parts=()
+  read -r -a parts <<< "$line"
+  local i=0 word=""
+  while [ "$i" -lt "${#parts[@]}" ]; do
+    word=${parts[$i]}
+    i=$((i + 1))
+    case "$word" in
+      -S|-*|=*) ;;
+      *) break ;;
+    esac
+  done
+  if [ "${word##*/}" = "env" ]; then
+    while [ "$i" -lt "${#parts[@]}" ]; do
+      word=${parts[$i]}
+      i=$((i + 1))
+      case "$word" in
+        -*) ;;
+        *=*) ;;
+        *) break ;;
+      esac
+    done
+  fi
+  printf '%s' "${word##*/}"
+}
+
+tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-format.XXXXXX") || exit 2
+trap 'rm -rf "$tmp_dir"' EXIT
+
+# ---------------------------------------------------------------------------
+# Collect files (tracked + untracked non-ignored, so new files get formatted too)
+# ---------------------------------------------------------------------------
+
+files=()
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  while IFS= read -r -d '' f; do
+    if [ -e "$f" ] || [ -L "$f" ]; then
+      files+=("$f")
+    fi
+  done < <(git -C "$ROOT" ls-files -z --cached --others --exclude-standard)
+else
+  while IFS= read -r -d '' f; do
+    files+=("${f#./}")
+  done < <(find . \( -path './.git' -o -path './.git/*' \) -prune -o \( -type f -o -type l \) -print0)
+fi
+
+lua_files=()
+shell_files=()
+json_files=()
+yaml_files=()
+markdown_files=()
+toml_files=()
+python_files=()
+text_files=()
+
+for f in "${files[@]}"; do
+  if [ -L "$f" ]; then
+    continue
+  fi
+  [ -f "$f" ] || continue
+
+  is_text "$f" || continue
+  text_files+=("$f")
+
+  case "$f" in
+    *.lua) lua_files+=("$f") ;;
+    *.json) json_files+=("$f") ;;
+    *.yml|*.yaml) yaml_files+=("$f") ;;
+    *.md) markdown_files+=("$f") ;;
+    *.toml) toml_files+=("$f") ;;
+    *.py) python_files+=("$f") ;;
+  esac
+
+  line=$(first_line "$f")
+  classified=0
+  if [ "${line#\#!}" != "$line" ]; then
+    interp=$(shebang_interp "$line")
+    case "$interp" in
+      bash|sh|dash|ash|ksh|busybox)
+        shell_files+=("$f")
+        ;;
+      python|python3)
+        case "$f" in
+          *.py) ;;
+          *) python_files+=("$f") ;;
+        esac
+        ;;
+    esac
+    classified=1
+  fi
+
+  if [ "$classified" -eq 0 ]; then
+    case "$f" in
+      bashrc|bash_profile|bash_logout|profile|*.sh)
+        shell_files+=("$f")
+        ;;
+    esac
+  fi
+done
+
+printf 'Formatting dotfiles in %s (%d files)\n' "$ROOT" "${#files[@]}"
+
+# ---------------------------------------------------------------------------
+# Lua (stylua)
+# ---------------------------------------------------------------------------
+
+section "lua"
+if [ "${#lua_files[@]}" -eq 0 ]; then
+  printf '  no Lua files\n'
+elif ! command -v stylua >/dev/null 2>&1; then
+  warn "[stylua] not installed; skipped ${#lua_files[@]} Lua file(s)"
+else
+  stylua_config="$ROOT/tag-nvim/config/nvim/stylua.toml"
+  lua_formatted=0
+  for f in "${lua_files[@]}"; do
+    lua_formatted=$((lua_formatted + 1))
+    if [ "$mode" = "check" ]; then
+      if stylua --check --config-path "$stylua_config" "$f" >"$tmp_dir/out" 2>&1; then
+        continue
+      else
+        rc=$?
+      fi
+      if [ "$rc" -eq 1 ] && grep -q '^Diff in ' "$tmp_dir/out"; then
+        needs=$((needs + 1))
+        printf 'NEEDS FORMAT [stylua] %s\n' "$f"
+      else
+        fail "[stylua] $f"
+        head -n 8 "$tmp_dir/out" | detail
+      fi
+    else
+      before=$(cksum "$f" 2>/dev/null || true)
+      if stylua --config-path "$stylua_config" "$f" >"$tmp_dir/out" 2>&1; then
+        after=$(cksum "$f" 2>/dev/null || true)
+        if [ "$before" != "$after" ]; then
+          changed=$((changed + 1))
+          printf 'FORMATTED [stylua] %s\n' "$f"
+        fi
+      else
+        fail "[stylua] $f"
+        head -n 8 "$tmp_dir/out" | detail
+      fi
+    fi
+  done
+  printf '  processed %d Lua file(s)\n' "$lua_formatted"
+fi
+
+# ---------------------------------------------------------------------------
+# Shell (shfmt)
+# ---------------------------------------------------------------------------
+
+section "shell"
+shfmt_files=()
+for f in "${shell_files[@]}"; do
+  case "$f" in
+    config/ranger/scope.sh) continue ;; # vendored ranger script
+  esac
+  shfmt_files+=("$f")
+done
+
+if [ "${#shfmt_files[@]}" -eq 0 ]; then
+  printf '  no bash/sh files\n'
+elif ! command -v shfmt >/dev/null 2>&1; then
+  warn "[shfmt] not installed; skipped ${#shfmt_files[@]} bash/sh file(s)"
+else
+  shell_formatted=0
+  for f in "${shfmt_files[@]}"; do
+    shell_formatted=$((shell_formatted + 1))
+    if [ "$mode" = "check" ]; then
+      if shfmt -i 2 -ci "$f" >"$tmp_dir/out" 2>"$tmp_dir/err"; then
+        if ! cmp -s "$f" "$tmp_dir/out"; then
+          needs=$((needs + 1))
+          printf 'NEEDS FORMAT [shfmt] %s\n' "$f"
+        fi
+      else
+        fail "[shfmt] $f"
+        head -n 8 "$tmp_dir/err" | detail
+      fi
+    else
+      before=$(cksum "$f" 2>/dev/null || true)
+      if shfmt -w -i 2 -ci "$f" >"$tmp_dir/out" 2>"$tmp_dir/err"; then
+        after=$(cksum "$f" 2>/dev/null || true)
+        if [ "$before" != "$after" ]; then
+          changed=$((changed + 1))
+          printf 'FORMATTED [shfmt] %s\n' "$f"
+        fi
+      else
+        fail "[shfmt] $f"
+        head -n 8 "$tmp_dir/err" | detail
+      fi
+    fi
+  done
+  printf '  processed %d bash/sh file(s)\n' "$shell_formatted"
+fi
+
+# ---------------------------------------------------------------------------
+# Prettier (JSON, YAML, Markdown)
+# ---------------------------------------------------------------------------
+
+prettier_files=("${json_files[@]}" "${yaml_files[@]}" "${markdown_files[@]}")
+section "json/yaml/markdown"
+if [ "${#prettier_files[@]}" -eq 0 ]; then
+  printf '  no JSON/YAML/Markdown files\n'
+elif ! command -v prettier >/dev/null 2>&1; then
+  warn "[prettier] not installed; skipped ${#prettier_files[@]} JSON/YAML/Markdown file(s)"
+else
+  prettier_formatted=0
+  for f in "${prettier_files[@]}"; do
+    prettier_formatted=$((prettier_formatted + 1))
+    if [ "$mode" = "check" ]; then
+      if prettier --check "$f" >"$tmp_dir/out" 2>&1; then
+        continue
+      else
+        rc=$?
+      fi
+      if [ "$rc" -eq 1 ] && grep -q '^\[warn\] ' "$tmp_dir/out"; then
+        needs=$((needs + 1))
+        printf 'NEEDS FORMAT [prettier] %s\n' "$f"
+      else
+        fail "[prettier] $f"
+        head -n 8 "$tmp_dir/out" | detail
+      fi
+    else
+      before=$(cksum "$f" 2>/dev/null || true)
+      if prettier --write "$f" >"$tmp_dir/out" 2>&1; then
+        after=$(cksum "$f" 2>/dev/null || true)
+        if [ "$before" != "$after" ]; then
+          changed=$((changed + 1))
+          printf 'FORMATTED [prettier] %s\n' "$f"
+        fi
+      else
+        fail "[prettier] $f"
+        head -n 8 "$tmp_dir/out" | detail
+      fi
+    fi
+  done
+  printf '  processed %d JSON/YAML/Markdown file(s)\n' "$prettier_formatted"
+fi
+
+# ---------------------------------------------------------------------------
+# Python (ruff)
+# ---------------------------------------------------------------------------
+
+section "python"
+if [ "${#python_files[@]}" -eq 0 ]; then
+  printf '  no Python files\n'
+elif ! command -v ruff >/dev/null 2>&1; then
+  warn "[ruff] not installed; skipped ${#python_files[@]} Python file(s)"
+else
+  python_formatted=0
+  for f in "${python_files[@]}"; do
+    python_formatted=$((python_formatted + 1))
+    if [ "$mode" = "check" ]; then
+      if ruff format --check "$f" >"$tmp_dir/out" 2>&1; then
+        continue
+      else
+        rc=$?
+      fi
+      if [ "$rc" -eq 1 ]; then
+        needs=$((needs + 1))
+        printf 'NEEDS FORMAT [ruff] %s\n' "$f"
+      else
+        fail "[ruff] $f"
+        head -n 8 "$tmp_dir/out" | detail
+      fi
+    else
+      before=$(cksum "$f" 2>/dev/null || true)
+      if ruff format "$f" >"$tmp_dir/out" 2>&1; then
+        after=$(cksum "$f" 2>/dev/null || true)
+        if [ "$before" != "$after" ]; then
+          changed=$((changed + 1))
+          printf 'FORMATTED [ruff] %s\n' "$f"
+        fi
+      else
+        fail "[ruff] $f"
+        head -n 8 "$tmp_dir/out" | detail
+      fi
+    fi
+  done
+  printf '  processed %d Python file(s)\n' "$python_formatted"
+fi
+
+# ---------------------------------------------------------------------------
+# TOML (taplo)
+# ---------------------------------------------------------------------------
+
+section "toml"
+if [ "${#toml_files[@]}" -eq 0 ]; then
+  printf '  no TOML files\n'
+elif ! command -v taplo >/dev/null 2>&1; then
+  warn "[taplo] not installed; skipped ${#toml_files[@]} TOML file(s)"
+else
+  toml_formatted=0
+  for f in "${toml_files[@]}"; do
+    toml_formatted=$((toml_formatted + 1))
+    if [ "$mode" = "check" ]; then
+      if taplo format --check "$f" >"$tmp_dir/out" 2>&1; then
+        continue
+      fi
+      if grep -qiE 'error|invalid' "$tmp_dir/out"; then
+        fail "[taplo] $f"
+        head -n 8 "$tmp_dir/out" | detail
+      else
+        needs=$((needs + 1))
+        printf 'NEEDS FORMAT [taplo] %s\n' "$f"
+      fi
+    else
+      before=$(cksum "$f" 2>/dev/null || true)
+      if taplo format "$f" >"$tmp_dir/out" 2>&1; then
+        after=$(cksum "$f" 2>/dev/null || true)
+        if [ "$before" != "$after" ]; then
+          changed=$((changed + 1))
+          printf 'FORMATTED [taplo] %s\n' "$f"
+        fi
+      else
+        fail "[taplo] $f"
+        head -n 8 "$tmp_dir/out" | detail
+      fi
+    fi
+  done
+  printf '  processed %d TOML file(s)\n' "$toml_formatted"
+fi
+
+# ---------------------------------------------------------------------------
+# Trailing newlines (all text files)
+# ---------------------------------------------------------------------------
+
+section "newlines"
+newline_fixed=0
+for f in "${text_files[@]}"; do
+  [ -n "$(tail -c 1 "$f")" ] || continue
+  if [ "$mode" = "check" ]; then
+    needs=$((needs + 1))
+    printf 'NEEDS FORMAT [newline] %s\n' "$f"
+  else
+    printf '\n' >> "$f" || {
+      fail "[newline] $f (could not append newline)"
+      continue
+    }
+    changed=$((changed + 1))
+    newline_fixed=$((newline_fixed + 1))
+    printf 'FORMATTED [newline] %s\n' "$f"
+  fi
+done
+if [ "$mode" = "check" ]; then
+  printf '  checked %d text file(s)\n' "${#text_files[@]}"
+else
+  printf '  fixed %d missing trailing newline(s)\n' "$newline_fixed"
+fi
+
+# ---------------------------------------------------------------------------
+# Summary
+# ---------------------------------------------------------------------------
+
+printf '\n'
+if [ "$mode" = "check" ]; then
+  if [ "$errors" -eq 0 ] && [ "$needs" -eq 0 ]; then
+    printf 'format: PASS (%d file(s) checked, %d warning(s))\n' "${#files[@]}" "$warnings"
+    exit 0
+  else
+    printf 'format: FAIL (%d file(s) need formatting, %d error(s), %d warning(s))\n' "$needs" "$errors" "$warnings"
+    exit 1
+  fi
+else
+  if [ "$errors" -eq 0 ]; then
+    printf 'format: PASS (%d file(s) updated, %d warning(s))\n' "$changed" "$warnings"
+    exit 0
+  else
+    printf 'format: FAIL (%d file(s) updated, %d error(s), %d warning(s))\n' "$changed" "$errors" "$warnings"
+    exit 1
+  fi
+fi

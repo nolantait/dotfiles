@@ -56,7 +56,10 @@ return {
           {
             pattern = pack_source,
             target = {
-              { target = "%1/packs/%2/spec/%3/%2/%4_spec.rb", context = "test" },
+              {
+                target = "%1/packs/%2/spec/%3/%2/%4_spec.rb",
+                context = "test",
+              },
             },
           },
           {

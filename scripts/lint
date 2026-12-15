@@ -33,6 +33,7 @@ Output:
   FAIL  [check] path message     (causes exit status 1)
   WARN  [check] path message     (does not cause a non-zero exit status)
 
+Use scripts/format to rewrite files into canonical formatting.
 Use scripts/check to also run machine healthchecks.
 USAGE
   exit 0
