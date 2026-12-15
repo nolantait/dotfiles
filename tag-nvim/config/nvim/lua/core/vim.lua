@@ -245,8 +245,9 @@ function M.setup_options()
     solid = "vert: ,horiz: ,horizdown: ,horizup: ,verthoriz: ,vertleft: ,vertright: ",
   }
 
-  -- formatoptions: build the value with separate infix operations since chaining
-  -- them is unsupported by vim.opt.
+  -- formatoptions: build the value in separate steps since chaining vim.opt
+  -- operations is unsupported. append() takes a string for flaglist options;
+  -- passing a table treats the list indices as option flags.
   vim.opt.formatoptions:remove({
     "a", -- disable automatic formatting of entire paragraphs insert-mode
     "t", -- dont autowrap text...
@@ -254,12 +255,9 @@ function M.setup_options()
     "q", -- allow formatting comments with gq
     "2", -- don't use second line's indent level for formatting rest of paragraph
   })
-  vim.opt.formatoptions:append({
-    "c", -- ...but do autowrap comments
-    "r", -- do insert comment after enter in insert mode
-    "n", -- recognize numbered lists
-    "j", -- remove comment leader when joining comments
-  })
+  -- c: autowrap comments, r: insert comment after enter in insert mode,
+  -- n: recognize numbered lists, j: remove comment leader when joining comments
+  vim.opt.formatoptions:append("crnj")
 
   -- Shortmess is a comma separated list of flags that change the way messages
   -- are displayed. These flags can be used to suppress unwanted messages.
