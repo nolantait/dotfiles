@@ -11,7 +11,9 @@ local config = function()
   treesitter.setup({})
 
   local parsers = {
+    "bash",
     "css",
+    "dockerfile",
     "embedded_template", -- ERB support
     "gitignore",
     "gitcommit",
@@ -21,6 +23,8 @@ local config = function()
     "json",
     "javascript",
     "lua",
+    "markdown",
+    "markdown_inline",
     "python",
     "ruby",
     "rust",
@@ -35,7 +39,9 @@ local config = function()
 
   vim.api.nvim_create_autocmd("FileType", {
     pattern = {
+      "bash",
       "css",
+      "dockerfile",
       "embedded_template", -- ERB support
       "gitignore",
       "gitcommit",
@@ -45,6 +51,8 @@ local config = function()
       "json",
       "javascript",
       "lua",
+      "markdown",
+      "markdown_inline",
       "python",
       "ruby",
       "rust",
