@@ -117,18 +117,6 @@ function M.setup()
       vim.bo[event.buf].buflisted = false
     end,
   })
-
-  command("BufEnter", {
-    desc = "Disable shell lsp for .env files",
-    group = augroup("filetype_env"),
-    pattern = { ".env" },
-    callback = function(event)
-      vim.diagnostic.enable(false, {
-        namespace = "bash",
-        bufnr = event.buf,
-      })
-    end,
-  })
 end
 
 return M

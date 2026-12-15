@@ -30,12 +30,14 @@ vim.filetype.add({
   filename = {
     -- Add new filetype for specific filenames
     ["Brewfile"] = "ruby",
-    [".env.*"] = "bash",
-    ["%.env%.[%w_.-]+"] = "bash",
+    [".env"] = "env",
     ["gitconfig"] = "gitconfig",
     ["gitignore"] = "gitignore",
   },
   pattern = {
+    -- `.env.local`, `.env.production`, etc. use a dedicated filetype so the
+    -- bash language server does not attach to them.
+    ["%.env%.[%w_.-]+$"] = "env",
     -- Docker Compose files get a dedicated filetype so the Docker language
     -- server attaches to them without also grabbing every other YAML file.
     -- See `after/lsp/docker.lua` and `lua/plugins/treesitter.lua`.
