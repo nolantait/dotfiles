@@ -1,6 +1,15 @@
 -- DOCS: This is our main entrypoint for our setup. Neovim will load this file
 -- first and this file is responsible for loading everything else
 
+-- Make Mason-installed tools (LSP servers, formatters, linters) discoverable by
+-- `vim.fn.executable` and plugins such as conform.
+local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
+local path = vim.env.PATH or ""
+
+if not (":" .. path .. ":"):find(":" .. vim.pesc(mason_bin) .. ":", 1) then
+  vim.env.PATH = mason_bin .. ":" .. path
+end
+
 -- Load core config
 require("core.init").setup()
 
