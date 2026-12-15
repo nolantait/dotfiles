@@ -7,10 +7,6 @@ return {
     dependencies = {
       -- if you lazy-load any plugin below, make sure to add proper `module="..."` entries
       "MunifTanjim/nui.nvim",
-      -- OPTIONAL:
-      --   `nvim-notify` is only needed, if you want to use the notification view.
-      --   If not available, we use `mini` as the fallback
-      "rcarriga/nvim-notify",
     },
     event = "CmdlineEnter",
     init = function()
@@ -23,7 +19,7 @@ return {
         {
           filter = { event = "msg_showmode" },
           opts = { skip = true },
-          view = "notify",
+          view = "mini",
         },
         -- always route any messages with more than 20 lines to the split view
         {

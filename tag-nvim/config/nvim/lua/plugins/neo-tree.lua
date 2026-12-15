@@ -176,26 +176,6 @@ local config = function()
     end,
   })
 
-  -- Open folders correctly
-  vim.api.nvim_create_autocmd("VimEnter", {
-    callback = function(data)
-      -- Check if the argument is a directory
-      local is_dir = vim.fn.isdirectory(data.file) == 1
-      if not is_dir then
-        return
-      end
-
-      -- Change to that directory
-      vim.cmd.cd(data.file)
-
-      -- Open Neo-tree showing the filesystem
-      require("neo-tree.command").execute({
-        source = "filesystem",
-        position = "left",
-        reveal = true,
-      })
-    end,
-  })
 end
 
 return {
@@ -203,12 +183,30 @@ return {
     -- Filesystem tree on the left side of the screen
     "nvim-neo-tree/neo-tree.nvim",
     branch = "v3.x",
-    lazy = false,
     dependencies = {
       "nvim-lua/plenary.nvim",
       "nvim-tree/nvim-web-devicons", -- not strictly required, but recommended
       "MunifTanjim/nui.nvim", -- improved UI components
     },
+    cmd = "Neotree",
+    init = function()
+      -- Open folders correctly when Neovim is started with a directory argument
+      vim.api.nvim_create_autocmd("VimEnter", {
+        callback = function(data)
+          if vim.fn.isdirectory(data.file) ~= 1 then
+            return
+          end
+
+          require("lazy").load({ plugins = { "neo-tree.nvim" } })
+          vim.cmd.cd(data.file)
+          require("neo-tree.command").execute({
+            source = "filesystem",
+            position = "left",
+            reveal = true,
+          })
+        end,
+      })
+    end,
     config = config,
     keys = {
       {

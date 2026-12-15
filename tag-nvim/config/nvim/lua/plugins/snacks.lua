@@ -67,6 +67,22 @@ return {
     },
     init = function()
       vim.ui.input = require("snacks").input
+
+      -- Load Telescope's ui-select extension on first use so `vim.ui.select`
+      -- is available before Telescope itself has been loaded.
+      local fallback = vim.ui.select
+      vim.ui.select = function(items, opts, on_choice)
+        if vim.ui.select ~= fallback then
+          return vim.ui.select(items, opts, on_choice)
+        end
+        local ok = pcall(require("lazy").load, {
+          plugins = { "telescope.nvim" },
+        })
+        if ok and vim.ui.select ~= fallback then
+          return vim.ui.select(items, opts, on_choice)
+        end
+        return fallback(items, opts, on_choice)
+      end
     end,
     opts = {
       bigfile = { enabled = true },
