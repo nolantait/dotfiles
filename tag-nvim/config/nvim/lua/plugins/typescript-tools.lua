@@ -3,45 +3,31 @@ return {
     "pmizio/typescript-tools.nvim",
     branch = "master",
     dependencies = { "nvim-lua/plenary.nvim", "neovim/nvim-lspconfig" },
-    opts = {},
     ft = { "typescript", "typescriptreact", "typescript.tsx" },
-    keys = {
-      {
-        "gD",
-        mode = "n",
-        desc = "Go to definition",
-        function()
-          vim.cmd("TSToolsGoToSourceDefinition")
-        end,
-      },
-      {
-        "<Leader>F",
-        desc = "Add missing imports",
-        function()
-          vim.cmd("TSToolsAddMissingImports")
-        end,
-      },
-      {
-        "<Leader>di",
-        desc = "Remove unused imports",
-        function()
-          vim.cmd("TSToolsRemoveUnusedImports")
-        end,
-      },
-      {
-        "<Leader>rt",
-        desc = "Rename current file",
-        function()
-          vim.cmd("TSToolsRenameFile")
-        end,
-      },
-      {
-        "gR",
-        desc = "Find references to the current file",
-        function()
-          vim.cmd("TSToolsFileReferences")
-        end,
-      },
+    opts = {
+      on_attach = function(_, bufnr)
+        local map = function(lhs, rhs, desc)
+          vim.keymap.set("n", lhs, rhs, { buffer = bufnr, desc = desc })
+        end
+
+        map(
+          "gD",
+          "<cmd>TSToolsGoToSourceDefinition<CR>",
+          "Go to source definition"
+        )
+        map("gR", "<cmd>TSToolsFileReferences<CR>", "Find file references")
+        map(
+          "<Leader>F",
+          "<cmd>TSToolsAddMissingImports<CR>",
+          "Add missing imports"
+        )
+        map(
+          "<Leader>di",
+          "<cmd>TSToolsRemoveUnusedImports<CR>",
+          "Remove unused imports"
+        )
+        map("<Leader>rt", "<cmd>TSToolsRenameFile<CR>", "Rename current file")
+      end,
     },
   },
 }

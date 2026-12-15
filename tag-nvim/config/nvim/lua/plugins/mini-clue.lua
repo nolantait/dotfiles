@@ -142,11 +142,6 @@ return {
         { mode = { "n", "x" }, keys = "<Leader>ts", desc = "Test single" },
         { mode = { "n", "x" }, keys = "<Leader>A", desc = "Test suite (only failures)" },
 
-        -- TypeScript
-        { mode = "n", keys = "<Leader>F", desc = "Add missing imports" },
-        { mode = "n", keys = "<Leader>di", desc = "Remove unused imports" },
-        { mode = "n", keys = "<Leader>rt", desc = "Rename current file" },
-
         -- Snacks
         { mode = { "n", "x" }, keys = "<Leader>u", desc = "+Notifications" },
         { mode = { "n", "x" }, keys = "<Leader>un", desc = "Dismiss notifications" },
