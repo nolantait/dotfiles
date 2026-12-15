@@ -234,7 +234,7 @@ end
 
 function M.setup_options()
   for k, v in pairs(M.options) do
-    vim.opt[k] = v
+    vim.api.nvim_set_option_value(k, v, {})
   end
 
   local border_fillchars = {
@@ -245,16 +245,11 @@ function M.setup_options()
     solid = "vert: ,horiz: ,horizdown: ,horizup: ,verthoriz: ,vertleft: ,vertright: ",
   }
 
-  -- formatoptions: build the value in separate steps since chaining vim.opt
-  -- operations is unsupported. append() takes a string for flaglist options;
-  -- passing a table treats the list indices as option flags.
-  vim.opt.formatoptions:remove({
-    "a", -- disable automatic formatting of entire paragraphs insert-mode
-    "t", -- dont autowrap text...
-    "o", -- don't insert comment after o/O commands (also set in autocommands.lua)
-    "q", -- allow formatting comments with gq
-    "2", -- don't use second line's indent level for formatting rest of paragraph
-  })
+  -- formatoptions: a: disable automatic formatting of entire paragraphs insert-mode,
+  -- t: dont autowrap text..., o: don't insert comment after o/O commands (also set
+  -- in autocommands.lua), q: allow formatting comments with gq,
+  -- 2: don't use second line's indent level for formatting rest of paragraph.
+  vim.opt.formatoptions:remove("atoq2")
   -- c: autowrap comments, r: insert comment after enter in insert mode,
   -- n: recognize numbered lists, j: remove comment leader when joining comments
   vim.opt.formatoptions:append("crnj")
@@ -275,15 +270,7 @@ function M.setup_options()
   -- F: don't give the file info when editing a file, like :silent was used
   -- c: don't give ins-completion-menu messages
   -- W: don't give "written" or "[w]" when writing a file
-  vim.opt.shortmess:append({
-    C = true,
-    F = true,
-    I = true,
-    O = true,
-    W = true,
-    c = true,
-    o = true,
-  })
+  vim.opt.shortmess:append("CFIOWco")
   vim.opt.whichwrap:append("<>[]hl")
   vim.opt.fillchars:append(border_fillchars.bold)
   vim.cmd("filetype plugin indent on") -- Enable all filetype plugins

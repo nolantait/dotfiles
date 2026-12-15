@@ -23,7 +23,7 @@ return {
   on_init = function(client)
     if vim.fn.executable("ty") == 1 then
       client.server_capabilities.hoverProvider = false
-      client.server_capabilities.completionProvider = false
+      client.server_capabilities.completionProvider = nil
       client.server_capabilities.definitionProvider = false
     end
   end,

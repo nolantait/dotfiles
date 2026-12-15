@@ -37,12 +37,13 @@ return {
       end
 
       local complete_client = function(arg)
-        return vim
-          .iter(handlers.servers)
-          :filter(function(name)
-            return name:sub(1, #arg) == arg
-          end)
-          :totable()
+        local matches = {}
+        for _, name in ipairs(handlers.servers) do
+          if name:sub(1, #arg) == arg then
+            table.insert(matches, name)
+          end
+        end
+        return matches
       end
 
       local function restart_server(name)
@@ -81,16 +82,15 @@ return {
 
         -- Default to restarting all active servers
         if #clients == 0 then
-          clients = vim
-            .iter(vim.lsp.get_clients())
-            :map(function(client)
-              return client.name
-            end)
-            :filter(function(name)
-              return valid_servers[name]
-            end)
-            :unique()
-            :totable()
+          local names = {}
+          local seen = {}
+          for _, client in ipairs(vim.lsp.get_clients()) do
+            if valid_servers[client.name] and not seen[client.name] then
+              seen[client.name] = true
+              table.insert(names, client.name)
+            end
+          end
+          clients = names
         end
 
         for _, name in ipairs(clients) do

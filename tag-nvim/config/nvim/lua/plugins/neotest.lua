@@ -12,24 +12,9 @@ local config = function()
       require("neotest-rspec")({
         rspec_cmd = function(position_type)
           if position_type == "test" then
-            return vim
-              .iter({
-                "bundle",
-                "exec",
-                "rspec",
-                "--fail-fast",
-              })
-              :flatten()
-              :totable()
+            return { "bundle", "exec", "rspec", "--fail-fast" }
           else
-            return vim
-              .iter({
-                "bundle",
-                "exec",
-                "rspec",
-              })
-              :flatten()
-              :totable()
+            return { "bundle", "exec", "rspec" }
           end
         end,
       }),

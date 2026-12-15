@@ -102,7 +102,7 @@ else
   fail "[env] missing host profile directory: host-$host"
 fi
 
-expected_root="$HOME/dotfiles"
+expected_root=$(cd -- "$HOME/dotfiles" 2>/dev/null && pwd -P) || expected_root="$HOME/dotfiles"
 if [ "$ROOT" = "$expected_root" ]; then
   ok "[env] repository at ~/dotfiles"
 else
@@ -197,7 +197,7 @@ else
       [ "$dest" != "$line" ] || continue
       link_total=$((link_total + 1))
 
-      if [ ! -e "$src" ] && [ ! -L "$src" ]; then
+      if [ ! -e "$src" ]; then
         broken_sources=$((broken_sources + 1))
         fail "[rcm] source missing in repo: $src"
         continue
@@ -205,7 +205,8 @@ else
 
       copy_file=0
       case "$src" in
-        "$ROOT"/gitconfig|"$ROOT"/tag-*/gitconfig|"$ROOT"/git_template/*|"$ROOT"/tag-*/git_template/*)
+        "$ROOT"/gitconfig|"$ROOT"/tag-*/gitconfig|"$ROOT"/host-*/gitconfig|\
+        "$ROOT"/git_template/*|"$ROOT"/tag-*/git_template/*|"$ROOT"/host-*/git_template/*)
           copy_file=1
           ;;
       esac
@@ -306,7 +307,7 @@ elif [ ! -f "$HOME/.antidote/antidote.zsh" ]; then
   warn "[shell] antidote missing; skipped zsh startup check to avoid network clone"
 else
   tmp_file=$(mktemp "${TMPDIR:-/tmp}/dotfiles-check.XXXXXX")
-  env HISTFILE=/dev/null zsh -i -c 'exit' >/dev/null 2>"$tmp_file"
+  env HISTFILE=/dev/null zsh -i -c 'exit 0' >/dev/null 2>"$tmp_file"
   zsh_rc=$?
   zsh_err=$(head -n 1 "$tmp_file" 2>/dev/null || true)
   rm -f "$tmp_file"

@@ -71,6 +71,7 @@ return {
       -- Load Telescope's ui-select extension on first use so `vim.ui.select`
       -- is available before Telescope itself has been loaded.
       local fallback = vim.ui.select
+      ---@diagnostic disable-next-line: duplicate-set-field
       vim.ui.select = function(items, opts, on_choice)
         if vim.ui.select ~= fallback then
           return vim.ui.select(items, opts, on_choice)
