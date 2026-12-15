@@ -40,9 +40,6 @@ return {
 
         -- mini.surround keys
         { mode = "n", keys = "s" },
-
-        -- Avante keys
-        { mode = "n", keys = "<Leader>a" },
       },
       window = {
         -- Floating window config
@@ -79,17 +76,6 @@ return {
         { mode = "n", keys = "<Leader>Q", desc = "Close other buffers" },
         { mode = "n", keys = "<Leader>e", desc = "Toggle NeoTree" },
         { mode = "n", keys = "<Leader>f", desc = "Format buffer" },
-
-        -- Aider
-        { mode = { "n", "x" }, keys = "<Leader>a", desc = "+Aider" },
-        { mode = "n", keys = "<Leader>a/", desc = "Toggle Aider" },
-        { mode = { "n", "x" }, keys = "<Leader>as", desc = "Send to Aider" },
-        { mode = "n", keys = "<Leader>ac", desc = "Aider commands" },
-        { mode = "n", keys = "<Leader>ab", desc = "Send buffer to Aider" },
-        { mode = "n", keys = "<Leader>ai", desc = "Add file to Aider" },
-        { mode = "n", keys = "<Leader>ad", desc = "Drop file from Aider" },
-        { mode = "n", keys = "<Leader>ar", desc = "Add file read-only" },
-        { mode = "n", keys = "<Leader>aR", desc = "Reset Aider session" },
 
         -- Harpoon
         { mode = "n", keys = "<Leader>h", desc = "+Harpoon" },
