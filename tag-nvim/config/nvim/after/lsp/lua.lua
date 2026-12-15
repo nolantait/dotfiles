@@ -27,7 +27,13 @@ return {
     })
     if root then
       on_dir(root)
+      return
     end
+
+    -- Fall back to the file's directory so standalone Lua files still get
+    -- basic lua_ls support instead of no server at all.
+    local filename = vim.api.nvim_buf_get_name(bufnr)
+    on_dir(filename ~= "" and vim.fs.dirname(filename) or vim.uv.cwd())
   end,
   on_init = function(client)
     if client.workspace_folders then
@@ -107,7 +113,10 @@ return {
         semicolon = "Disable",
         arrayIndex = "Disable",
       },
-      format = { enable = true },
+      -- Formatting is owned by conform (stylua via `:Format`). Keep lua_ls
+      -- from advertising its own formatter so the two can't diverge if
+      -- conform's `lsp_format` setting changes.
+      format = { enable = false },
       telemetry = { enable = false },
       semantic = { enable = true },
       codeLens = { enable = true },
