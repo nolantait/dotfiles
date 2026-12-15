@@ -1,5 +1,5 @@
-return function()
-  vim.schedule_wrap(function(data)
+return function(data)
+  vim.schedule(function()
     -- Try to start terminal mode only if target terminal is current
     if
       not (
