@@ -3,6 +3,21 @@
 local M = {
   -- Start with the default capabilities
   capabilities = vim.lsp.protocol.make_client_capabilities(),
+  -- Servers explicitly enabled by this config (see init.lua)
+  servers = {
+    "ansible",
+    "bash",
+    "copilot_ls",
+    "css",
+    "docker",
+    "eslint",
+    "lua",
+    "python_ruff",
+    "python_ty",
+    "ruby",
+    "godot",
+    "wowlua_ls",
+  },
 }
 
 -- Provides navigation for LSP symbols for barbecue.nvim

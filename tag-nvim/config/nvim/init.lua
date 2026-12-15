@@ -16,21 +16,7 @@ require("load-plugins").setup()
 -- `vim.lsp.enable` logs an "invalid config" error on every startup for each
 -- missing binary (ansible, docker, ruff, ty, ...). Install the missing ones with
 -- `:MasonInstall <name>` (see `lua/plugins/lsp.lua`).
-local servers = {
-  "ansible",
-  "bash",
-  "copilot_ls",
-  "css",
-  "docker",
-  "eslint",
-  "lua",
-  "python_ruff",
-  "python_ty",
-  "ruby",
-  "godot",
-  "wowlua_ls",
-  -- "rust",
-}
+local servers = require("utils.lsp.handlers").servers
 
 local function is_installed(name)
   local config = vim.lsp.config[name]

@@ -25,16 +25,49 @@ return {
         capabilities = capabilities,
       })
 
+      local valid_servers = {}
+      for _, name in ipairs(handlers.servers) do
+        valid_servers[name] = true
+      end
+
       local complete_client = function(arg)
         return vim
-          .iter(vim.lsp.get_clients())
-          :map(function(client)
-            return client.name
-          end)
+          .iter(handlers.servers)
           :filter(function(name)
             return name:sub(1, #arg) == arg
           end)
           :totable()
+      end
+
+      local function restart_server(name)
+        -- Disabling stops any running clients for this server gracefully.
+        vim.lsp.enable(name, false)
+
+        local deadline = vim.uv.now() + 5000
+        local function enable_when_stopped()
+          local remaining = vim.lsp.get_clients({
+            name = name,
+            _uninitialized = true,
+          })
+          if #remaining == 0 then
+            vim.lsp.enable(name)
+            return
+          end
+
+          if vim.uv.now() >= deadline then
+            for _, client in ipairs(remaining) do
+              client:stop(true)
+            end
+            vim.defer_fn(function()
+              vim.lsp.enable(name)
+            end, 50)
+            return
+          end
+
+          vim.defer_fn(enable_when_stopped, 50)
+        end
+
+        vim.defer_fn(enable_when_stopped, 0)
       end
 
       vim.api.nvim_create_user_command("LspRestart", function(info)
@@ -47,31 +80,23 @@ return {
             :map(function(client)
               return client.name
             end)
+            :filter(function(name)
+              return valid_servers[name]
+            end)
+            :unique()
             :totable()
         end
 
         for _, name in ipairs(clients) do
-          if vim.lsp.config[name] == nil then
-            if name ~= "copilot" then
-              vim.notify(("Invalid server name '%s'"):format(name))
-            end
+          if not valid_servers[name] then
+            vim.notify(("Invalid server name '%s'"):format(name))
           else
-            vim.lsp.enable(name, false)
+            restart_server(name)
           end
         end
-
-        local timer = assert(vim.uv.new_timer())
-        timer:start(500, 0, function()
-          timer:close()
-          for _, name in ipairs(clients) do
-            vim.schedule_wrap(function(x)
-              vim.lsp.enable(x)
-            end)(name)
-          end
-        end)
       end, {
         desc = "Restart the given client",
-        nargs = "?",
+        nargs = "*",
         complete = complete_client,
       })
 
