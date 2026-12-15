@@ -105,18 +105,6 @@ return {
     description = "Navigate to previous buffer",
   },
   {
-    mode = "n",
-    key = "<A-j>",
-    command = "<Esc>:m .+1<CR>==gi",
-    description = "Move text down",
-  },
-  {
-    mode = "n",
-    key = "<A-k>",
-    command = "<Esc>:m .-2<CR>==gi",
-    description = "Move text up",
-  },
-  {
     mode = "v",
     key = "<",
     command = "<gv",
@@ -127,30 +115,6 @@ return {
     key = ">",
     command = ">gv",
     description = "Stay in indent mode (shift right)",
-  },
-  {
-    mode = "v",
-    key = "<A-j>",
-    command = ":m .+1<CR>==",
-    description = "Move text down (visual)",
-  },
-  {
-    mode = "v",
-    key = "<A-k>",
-    command = ":m .-2<CR>==",
-    description = "Move text up (visual)",
-  },
-  {
-    mode = "x",
-    key = "J",
-    command = ":move '>+1<CR>gv-gv",
-    description = "Move visual block down",
-  },
-  {
-    mode = "x",
-    key = "K",
-    command = ":move '<-2<CR>gv-gv",
-    description = "Move visual block up",
   },
   {
     mode = "n",
@@ -192,6 +156,6 @@ return {
     mode = "i",
     key = ".",
     command = ".<C-g>u",
-    desc = "Add undo break-point for '.'",
+    description = "Add undo break-point for '.'",
   },
 }

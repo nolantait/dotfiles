@@ -19,18 +19,19 @@ local M = {
   },
 }
 
-local keymap = vim.api.nvim_set_keymap
+local keymap = vim.keymap.set
 
 local bind_keys = function(keybinds)
   for _, keybind in ipairs(keybinds) do
-    local merged = vim.tbl_extend("force", M.options, keybind.options or {})
+    local opts = vim.tbl_extend("force", M.options, keybind.options or {})
+    opts.desc = keybind.description or keybind.desc
 
     if type(keybind.mode) == "table" then
       for _, mode in ipairs(keybind.mode) do
-        keymap(mode, keybind.key, keybind.command, merged)
+        keymap(mode, keybind.key, keybind.command, opts)
       end
     else
-      keymap(keybind.mode, keybind.key, keybind.command, merged)
+      keymap(keybind.mode, keybind.key, keybind.command, opts)
     end
   end
 end
