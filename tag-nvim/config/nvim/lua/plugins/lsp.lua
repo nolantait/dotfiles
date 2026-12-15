@@ -151,7 +151,12 @@ return {
         mode = "n",
         desc = "Go to previous diagnostic",
         function()
-          vim.diagnostic.goto_prev()
+          vim.diagnostic.jump({
+            count = -1,
+            on_jump = function(_, bufnr)
+              vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor" })
+            end,
+          })
         end,
       },
       {
@@ -159,7 +164,12 @@ return {
         mode = "n",
         desc = "Go to next diagnostic",
         function()
-          vim.diagnostic.goto_next()
+          vim.diagnostic.jump({
+            count = 1,
+            on_jump = function(_, bufnr)
+              vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor" })
+            end,
+          })
         end,
       },
       {

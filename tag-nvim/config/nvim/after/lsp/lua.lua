@@ -15,7 +15,7 @@ return {
       return
     end
 
-    on_dir(vim.fs.root(bufnr, {
+    local root = vim.fs.root(bufnr, {
       ".luarc.json",
       ".luarc.jsonc",
       ".luacheckrc",
@@ -24,7 +24,10 @@ return {
       "selene.toml",
       "selene.yml",
       ".git",
-    }))
+    })
+    if root then
+      on_dir(root)
+    end
   end,
   on_init = function(client)
     if client.workspace_folders then
@@ -40,8 +43,14 @@ return {
       end
     end
 
+    local lua_settings = client.config.settings.Lua
+    if type(lua_settings) ~= "table" then
+      lua_settings = {}
+    end
+    ---@cast lua_settings table<string, any>
+
     client.config.settings.Lua =
-      vim.tbl_deep_extend("force", client.config.settings.Lua, {
+      vim.tbl_deep_extend("force", lua_settings, {
         runtime = {
           -- Tell the language server which version of Lua you're using (most
           -- likely LuaJIT in the case of Neovim)

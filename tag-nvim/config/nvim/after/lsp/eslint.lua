@@ -68,7 +68,6 @@ return {
   -- Refer to https://github.com/Microsoft/vscode-eslint#settings-options for documentation.
   settings = {
     validate = "on",
-    packageManager = nil,
     useESLintClass = false,
     experimental = {
       useFlatConfig = false,
@@ -131,8 +130,13 @@ return {
         end
 
         if #filtered_files > 0 then
-          config.settings.experimental = config.settings.experimental or {}
-          config.settings.experimental.useFlatConfig = true
+          local experimental = config.settings.experimental
+          if type(experimental) ~= "table" then
+            experimental = {}
+          end
+          ---@cast experimental table<string, any>
+          experimental.useFlatConfig = true
+          config.settings.experimental = experimental
           break
         end
       end
@@ -142,7 +146,9 @@ return {
       local pnp_js = root_dir .. "/.pnp.js"
       if vim.uv.fs_stat(pnp_cjs) or vim.uv.fs_stat(pnp_js) then
         local cmd = config.cmd
-        config.cmd = vim.list_extend({ "yarn", "exec" }, cmd)
+        if type(cmd) == "table" then
+          config.cmd = vim.list_extend({ "yarn", "exec" }, cmd)
+        end
       end
     end
   end,
