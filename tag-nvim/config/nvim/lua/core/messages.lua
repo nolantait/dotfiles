@@ -11,22 +11,19 @@ local message = function(msg, level, opts)
 end
 
 function M.error(msg, title, opts)
-  opts = opts or {}
-  table.insert(opts, { title = title })
+  opts = vim.tbl_extend("force", {}, opts or {}, { title = title })
 
   message(msg, vim.log.levels.ERROR, opts)
 end
 
 function M.warn(msg, title, opts)
-  opts = opts or {}
-  table.insert(opts, { title = title })
+  opts = vim.tbl_extend("force", {}, opts or {}, { title = title })
 
   message(msg, vim.log.levels.WARN, opts)
 end
 
 function M.info(msg, title, opts)
-  opts = opts or {}
-  table.insert(opts, { title = title })
+  opts = vim.tbl_extend("force", {}, opts or {}, { title = title })
 
   message(msg, vim.log.levels.INFO, opts)
 end
