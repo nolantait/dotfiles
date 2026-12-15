@@ -2,7 +2,7 @@
 return {
   cmd = { "bash-language-server", "start" },
   filetypes = { "bash", "sh", "zsh" },
-  root_markers = { ".git", vim.uv.cwd() },
+  root_markers = { ".git", ".shellcheckrc", "shellcheckrc" },
   settings = {
     bashIde = {
       -- Glob pattern for finding and parsing shell script files in the workspace.
