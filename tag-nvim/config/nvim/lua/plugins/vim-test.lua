@@ -40,7 +40,7 @@ return {
         end,
       },
       {
-        "<leader>s",
+        "<leader>ts",
         mode = { "n", "v" },
         desc = "Test [s]ingle",
         function()

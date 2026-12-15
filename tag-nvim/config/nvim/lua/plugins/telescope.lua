@@ -55,7 +55,7 @@ local config = function()
       },
       mappings = {
         i = {
-          ["<C-t"] = trouble.open,
+          ["<C-g>"] = trouble.open,
           ["<C-f>"] = actions.to_fuzzy_refine,
 
           ["<C-j>"] = actions.move_selection_next,
@@ -84,7 +84,7 @@ local config = function()
           ["<C-_>"] = actions.which_key, -- keys from pressing <C-/>
         },
         n = {
-          ["<C-t"] = trouble.open,
+          ["<C-g>"] = trouble.open,
           ["<Esc>"] = actions.close,
           ["q"] = actions.close,
 
@@ -201,7 +201,7 @@ return {
     keys = {
       {
         "<C-p>",
-        mode = { "n", "i" },
+        mode = "n",
         desc = "Telescope find files",
         function()
           require("telescope.builtin").find_files()
@@ -216,7 +216,31 @@ return {
         end,
       },
       {
-        "tm",
+        ";",
+        mode = "n",
+        desc = "Resume last telescope query",
+        function()
+          require("telescope.builtin").resume()
+        end,
+      },
+      {
+        "<leader>sf",
+        mode = "n",
+        desc = "Telescope find files",
+        function()
+          require("telescope.builtin").find_files()
+        end,
+      },
+      {
+        "<leader>sg",
+        mode = "n",
+        desc = "Telescope live grep",
+        function()
+          require("telescope.builtin").live_grep()
+        end,
+      },
+      {
+        "<leader>sm",
         mode = "n",
         desc = "Telescope man pages",
         function()
@@ -224,7 +248,7 @@ return {
         end,
       },
       {
-        "thi",
+        "<leader>sH",
         mode = "n",
         desc = "Telescope highlights",
         function()
@@ -232,7 +256,7 @@ return {
         end,
       },
       {
-        "the",
+        "<leader>sh",
         mode = "n",
         desc = "Telescope help tags",
         function()
@@ -240,7 +264,7 @@ return {
         end,
       },
       {
-        "tv",
+        "<leader>sv",
         mode = "n",
         desc = "Telescope vim options",
         function()
@@ -248,7 +272,7 @@ return {
         end,
       },
       {
-        "tk",
+        "<leader>sk",
         mode = "n",
         desc = "Telescope keymaps",
         function()
@@ -256,7 +280,7 @@ return {
         end,
       },
       {
-        "tc",
+        "<leader>sc",
         mode = "n",
         desc = "Telescope commands",
         function()
@@ -264,7 +288,7 @@ return {
         end,
       },
       {
-        "ta",
+        "<leader>sa",
         mode = "n",
         desc = "Telescope autocommands",
         function()
@@ -272,7 +296,7 @@ return {
         end,
       },
       {
-        "td",
+        "<leader>sd",
         mode = "n",
         desc = "Telescope diagnostics",
         function()
@@ -280,7 +304,7 @@ return {
         end,
       },
       {
-        ";",
+        "<leader>sr",
         mode = "n",
         desc = "Resume last telescope query",
         function()
