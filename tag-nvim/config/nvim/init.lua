@@ -18,6 +18,30 @@ require("load-plugins").setup()
 -- `:MasonInstall <name>` (see `lua/plugins/lsp.lua`).
 local servers = require("utils.lsp.handlers").servers
 
+-- Skip a leading `env`, its options, and `NAME=VALUE` assignments so the
+-- executable check tests the actual server command instead of `env` itself.
+local function resolve_executable(cmd)
+  local i = 1
+  if cmd[i] == "env" then
+    i = i + 1
+    while cmd[i] do
+      local arg = cmd[i]
+      if arg == "--" then
+        i = i + 1
+        break
+      elseif arg:match("^%-") then
+        i = i + 1
+      elseif arg:match("^[%w_]+=") then
+        i = i + 1
+      else
+        break
+      end
+    end
+  end
+
+  return cmd[i]
+end
+
 local function is_installed(name)
   local config = vim.lsp.config[name]
   local cmd = config and config.cmd
@@ -27,7 +51,8 @@ local function is_installed(name)
     return true
   end
 
-  return vim.fn.executable(cmd[1]) == 1
+  local executable = resolve_executable(cmd)
+  return executable ~= nil and vim.fn.executable(executable) == 1
 end
 
 vim.lsp.enable(vim.tbl_filter(is_installed, servers))
