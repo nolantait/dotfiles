@@ -3,6 +3,7 @@
 return {
   {
     "andymass/vim-matchup",
+    event = "VeryLazy",
     init = function()
       local g = vim.g
 
