@@ -124,19 +124,21 @@ for cmd in git zsh rcup rcdn; do
 done
 
 missing_recommended=0
-for cmd in tmux nvim mise bat eza fzf jq rg gh delta shellcheck; do
+for cmd in tmux nvim mise bat eza fzf jq rg gh delta; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     missing_recommended=$((missing_recommended + 1))
     warn "[deps] missing recommended command: $cmd"
   fi
 done
 
-if ! command -v lua-language-server >/dev/null 2>&1 \
-  && [ ! -x "$HOME/.local/share/nvim/mason/bin/lua-language-server" ] \
-  && [ ! -x "$HOME/.local/bin/lua-language-server" ]; then
-  missing_recommended=$((missing_recommended + 1))
-  warn "[deps] missing recommended command: lua-language-server"
-fi
+for cmd in shellcheck lua-language-server; do
+  if ! command -v "$cmd" >/dev/null 2>&1 \
+    && [ ! -x "$HOME/.local/share/nvim/mason/bin/$cmd" ] \
+    && [ ! -x "$HOME/.local/bin/$cmd" ]; then
+    missing_recommended=$((missing_recommended + 1))
+    warn "[deps] missing recommended command: $cmd"
+  fi
+done
 
 if [ "$missing_core" -eq 0 ] && [ "$missing_recommended" -eq 0 ]; then
   ok "[deps] all required and recommended commands found"

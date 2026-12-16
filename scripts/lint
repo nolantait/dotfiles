@@ -258,13 +258,22 @@ if [ "${#sh_files[@]}" -gt 0 ]; then
 fi
 
 if [ "${#shellcheck_files[@]}" -gt 0 ]; then
+  shellcheck_bin=""
   if command -v shellcheck >/dev/null 2>&1; then
+    shellcheck_bin=$(command -v shellcheck)
+  elif [ -x "$HOME/.local/share/nvim/mason/bin/shellcheck" ]; then
+    shellcheck_bin="$HOME/.local/share/nvim/mason/bin/shellcheck"
+  elif [ -x "$HOME/.local/bin/shellcheck" ]; then
+    shellcheck_bin="$HOME/.local/bin/shellcheck"
+  fi
+
+  if [ -n "$shellcheck_bin" ]; then
     for f in "${shellcheck_files[@]}"; do
       case "$f" in
         config/ranger/scope.sh) continue ;; # vendored ranger script
       esac
       shell_checked=$((shell_checked + 1))
-      out=$(shellcheck -S warning -f gcc "$f" 2>&1)
+      out=$("$shellcheck_bin" -S warning -f gcc "$f" 2>&1)
       rc=$?
       if [ "$rc" -ne 0 ] && [ -n "$out" ]; then
         if printf '%s\n' "$out" | grep -q ': error: '; then
