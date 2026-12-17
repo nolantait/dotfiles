@@ -40,9 +40,16 @@ if [ -f "$usermodmap" ]; then
   xmodmap "$usermodmap"
 fi
 
-# Configure all outputs atomically with absolute positions. Xorg 26 no longer
-# normalizes the layout the same way when using relative options such as
-# --left-of with a primary output at 0x0, which left the displays overlapping.
+# Configure all outputs with absolute positions. Besides Xorg 26 no longer
+# normalizing relative layouts like --left-of the same way, its RandR
+# SetScreenSize validation can reject the resize when CRTCs are already at
+# non-zero X offsets. Grow the framebuffer while moving the outputs back to
+# the origin/off first so the final layout can be applied reliably.
+xrandr --fb 16384x4096 \
+  --output HDMI-0 --pos 0x0 \
+  --output DP-2 --pos 0x0 \
+  --output DP-0 --off
+
 # Layout (left to right): HDMI-0, DP-2 (primary), DP-0 (rotated).
 xrandr \
   --output HDMI-0 --mode 1920x1080 --rate 60 --pos 0x0 \
