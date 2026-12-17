@@ -12,4 +12,8 @@
 # the same virtual terminal where the login occurred.[1] Therefore it is
 # recommended to specify vt$XDG_VTNR in the ~/.xserverrc file:
 
-exec /usr/bin/Xorg -nolisten tcp -keeptty "$@" "vt$XDG_VTNR"
+# xorg-server 26 bumped the XInput driver ABI from 24 to 26, while the
+# packaged xf86-input-libinput (1.5.0) is still built for ABI 24. Without
+# -ignoreABI the server refuses to load libinput and starts with no input
+# devices. Drop this flag once xf86-input-libinput is rebuilt for ABI 26.
+exec /usr/bin/Xorg -nolisten tcp -keeptty -ignoreABI "$@" "vt$XDG_VTNR"

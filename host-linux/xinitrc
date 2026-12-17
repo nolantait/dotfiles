@@ -40,9 +40,14 @@ if [ -f "$usermodmap" ]; then
   xmodmap "$usermodmap"
 fi
 
-xrandr --output DP-2 --mode 2560x1440 --rate 165 --pos 0x0 --primary
-xrandr --output HDMI-0 --mode 1920x1080 --rate 60 --left-of DP-2
-xrandr --output DP-0 --mode 1920x1080 --rate 144 --right-of DP-2 --rotate left
+# Configure all outputs atomically with absolute positions. Xorg 26 no longer
+# normalizes the layout the same way when using relative options such as
+# --left-of with a primary output at 0x0, which left the displays overlapping.
+# Layout (left to right): HDMI-0, DP-2 (primary), DP-0 (rotated).
+xrandr \
+  --output HDMI-0 --mode 1920x1080 --rate 60 --pos 0x0 \
+  --output DP-2 --mode 2560x1440 --rate 165 --pos 1920x0 --primary \
+  --output DP-0 --mode 1920x1080 --rate 144 --rotate left --pos 4480x0
 
 # Set environment variables if needed
 export DISPLAY=:0
