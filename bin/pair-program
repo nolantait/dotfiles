@@ -14,7 +14,6 @@ Options:
 
 Environment:
   PAIR_TMUX_SESSION       tmux session name (default: pair-programming)
-  PAIR_JOIN_TIMEOUT       end the session if nobody joins (default: 10m)
   PAIR_AUTHORIZED_KEYS    guest keys file (default: ~/.ssh/authorized_keys)
 
 Share only the join/ssh line upterm prints; treat it as a secret.
@@ -50,7 +49,6 @@ done
 [[ -n "$SERVER" ]] || { echo "Error: --server is required" >&2; usage; }
 
 TMUX_SESSION="${PAIR_TMUX_SESSION:-pair-programming}"
-JOIN_TIMEOUT="${PAIR_JOIN_TIMEOUT:-10m}"
 AUTH_KEYS="${PAIR_AUTHORIZED_KEYS:-$HOME/.ssh/authorized_keys}"
 printf -v FORCE_COMMAND 'tmux attach -t %q' "$TMUX_SESSION"
 
