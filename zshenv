@@ -14,11 +14,11 @@ export VISUAL=nvim
 export SUDO_EDITOR="$EDITOR"
 export MANPAGER="sh -c 'col -bx | bat -l man -p --theme=\"default\"'"
 export MANROFFOPT="-c"
-
 export CLIPPY_CONF_DIR=$HOME/.config/clippy
 export DOCKER_BUILDKIT=1
 export RUBYOPT="-W:deprecated -W:performance --yjit --enable-frozen-string-literal --debug-frozen-string-literal"
 export TIMEFMT="%U user %S system %P cpu %*E total, running %J"
+export PI_CODING_AGENT_DIR="~/.config/pi/agent"
 
 # Local config
 [[ -f "$HOME/.zshenv.host" ]] && source "$HOME/.zshenv.host"

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultProvider": "deepseek",
+  "defaultModel": "deepseek-flash",
+  "defaultThinkingLevel": "low",
+  "hideThinkingBlock": false,
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  },
+  "cacheWarming": "idle",
+  "steeringMode": "one-at-a-time",
+  "followUpMode": "one-at-a-time",
+  "defaultTools": [
+    "+codemode"
+  ],
+  "codemode": {
+    "mode": "on"
+  },
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 16384,
+    "keepRecentTokens": 20000
+  },
+  "branchSummary": {
+    "reserveTokens": 16384,
+    "skipPrompt": false
+  },
+  "tuiMode": "fullscreen",
+  "fullscreenCopyOnSelect": true,
+  "showHardwareCursor": true,
+  "retry": {
+    "enabled": true,
+    "maxRetries": 3,
+    "baseDelayMs": 2000,
+    "maxAgentDelayMs": 60000
+  },
+  "packages": [
+    "npm:@earendil-works/pi-voice"
+  ],
+  "extensions": [],
+  "lastChangelogVersion": "1.12.0"
+}
