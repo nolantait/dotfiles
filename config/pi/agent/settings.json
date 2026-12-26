@@ -38,8 +38,16 @@
     "maxAgentDelayMs": 60000
   },
   "packages": [
-    "npm:@earendil-works/pi-voice"
+    "npm:@earendil-works/pi-voice",
+    "npm:@juicesharp/rpiv-ask-user-question",
+    "npm:pi-context-view",
+    "npm:modern-web-guidance",
+    "npm:pi-tui-prompt-box"
   ],
   "extensions": [],
-  "lastChangelogVersion": "1.12.0"
+  "lastChangelogVersion": "1.12.0",
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-context-view\",\"scope\":\"user\"}": "0.10.0",
+    "{\"source\":\"npm:pi-tui-prompt-box\",\"scope\":\"user\"}": "0.3.2"
+  }
 }
