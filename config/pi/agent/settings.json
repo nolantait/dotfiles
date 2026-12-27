@@ -42,7 +42,8 @@
     "npm:@juicesharp/rpiv-ask-user-question",
     "npm:pi-context-view",
     "npm:modern-web-guidance",
-    "npm:pi-tui-prompt-box"
+    "npm:pi-tui-prompt-box",
+    "npm:pi-lens"
   ],
   "extensions": [],
   "lastChangelogVersion": "1.12.0",
