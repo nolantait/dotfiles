@@ -1,0 +1,3 @@
+- The user must be in complete control of their git history
+  - NEVER git commit code changes unless asked to
+  - NEVER git push unless asked to

@@ -10,7 +10,9 @@
     "bash": {
       "*": "allow",
       "rm -rf *": "deny",
-      "sudo *": "ask"
+      "sudo *": "ask",
+      "git commit *": "ask",
+      "git push *": "ask"
     },
     "external_directory": {
       "*": "ask",
