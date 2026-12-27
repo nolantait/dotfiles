@@ -44,8 +44,8 @@
     "npm:modern-web-guidance",
     "npm:pi-tui-prompt-box",
     "npm:pi-lens",
-    "npm:pi-feedback",
-    "npm:pi-polish"
+    "npm:pi-polish",
+    "npm:@plannotator/pi-extension"
   ],
   "extensions": [],
   "lastChangelogVersion": "1.12.0",
