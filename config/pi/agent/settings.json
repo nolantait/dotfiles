@@ -49,6 +49,7 @@
   "lastChangelogVersion": "1.12.0",
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-context-view\",\"scope\":\"user\"}": "0.10.0",
-    "{\"source\":\"npm:pi-tui-prompt-box\",\"scope\":\"user\"}": "0.3.2"
+    "{\"source\":\"npm:pi-tui-prompt-box\",\"scope\":\"user\"}": "0.3.2",
+    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.9.0"
   }
 }
