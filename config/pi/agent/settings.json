@@ -44,7 +44,7 @@
     "npm:modern-web-guidance",
     "npm:pi-tui-prompt-box",
     "npm:pi-lens",
-    "npm:pi-web-access"
+    "npm:pi-feedback"
   ],
   "extensions": [],
   "lastChangelogVersion": "1.12.0",
