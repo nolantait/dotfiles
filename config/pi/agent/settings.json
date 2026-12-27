@@ -43,13 +43,15 @@
     "npm:pi-context-view",
     "npm:modern-web-guidance",
     "npm:pi-tui-prompt-box",
-    "npm:pi-lens"
+    "npm:pi-lens",
+    "npm:pi-web-access"
   ],
   "extensions": [],
   "lastChangelogVersion": "1.12.0",
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-context-view\",\"scope\":\"user\"}": "0.10.0",
     "{\"source\":\"npm:pi-tui-prompt-box\",\"scope\":\"user\"}": "0.3.2",
-    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.9.0"
+    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.9.0",
+    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.49.0"
   }
 }
