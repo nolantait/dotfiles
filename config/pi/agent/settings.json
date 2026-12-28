@@ -43,7 +43,6 @@
     "npm:pi-context-view",
     "npm:modern-web-guidance",
     "npm:pi-tui-prompt-box",
-    "npm:pi-lens",
     "npm:pi-polish",
     "npm:@plannotator/pi-extension",
     "npm:@gotgenes/pi-permission-system"
