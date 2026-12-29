@@ -125,7 +125,7 @@ return {
 
         -- Tests
         { mode = { "n", "x" }, keys = "<Leader>t", desc = "Test file" },
-        { mode = { "n", "x" }, keys = "<Leader>ts", desc = "Test single" },
+        { mode = { "n", "x" }, keys = "<Leader>s", desc = "Test single" },
         { mode = { "n", "x" }, keys = "<Leader>A", desc = "Test suite (only failures)" },
 
         -- Snacks
