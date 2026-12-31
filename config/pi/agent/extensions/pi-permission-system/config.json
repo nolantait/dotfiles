@@ -18,7 +18,8 @@
       "*": "ask",
       "/tmp/*": "allow",
       "~/.cargo/registry/*": "allow",
-      "~/.local/share/mise/*": "allow"
+      "~/.local/share/mise/*": "allow",
+      "~/.cargo/registry/*": "allow"
     }
   }
 }
