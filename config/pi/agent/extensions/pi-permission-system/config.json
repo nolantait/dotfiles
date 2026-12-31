@@ -5,7 +5,8 @@
       "*": "allow",
       "*.env": "deny",
       "*.env.*": "deny",
-      "*.env.example": "allow"
+      "*.env.example": "allow",
+      "*/vault_pass": "deny"
     },
     "bash": {
       "*": "allow",
